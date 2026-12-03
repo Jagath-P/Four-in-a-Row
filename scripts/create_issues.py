@@ -38,11 +38,11 @@ ISSUE_DIR = pathlib.Path(__file__).resolve().parent.parent / "docs" / "issues"
 # warns rather than failing if somebody has not been added yet.
 # ---------------------------------------------------------------------------
 PEOPLE = {
-    "VIDIT": "",
-    "KAMALESH": "",
+    "VIDIT": "Vidit-lab",
+    "KAMALESH": "",          # TODO: ask him, then run --assign-only
     "SARTHAK": "sarthak0707git",
     "JAGATH": "Jagath-P",
-    "PRASHANT": "",
+    "PRASHANT": "Prashant-SG14",
 }
 
 LABELS = [
@@ -125,11 +125,74 @@ def parse_issue(path: pathlib.Path) -> dict:
     }
 
 
+def check_assignable(repo: str, tok: str) -> dict[str, bool]:
+    """Which of PEOPLE can actually be assigned on this repo."""
+    out: dict[str, bool] = {}
+    for who, login in PEOPLE.items():
+        if not login:
+            continue
+        st, _ = call("GET", f"/repos/{repo}/assignees/{login}", tok)
+        out[login] = (st == 204)
+        if not out[login]:
+            print(f"\nwarning: {login} ({who}) cannot be assigned on {repo} yet.\n"
+                  f"         They need to be a collaborator AND to have accepted\n"
+                  f"         the invite. Settings > Collaborators > Add people,\n"
+                  f"         then re-run with --assign-only.")
+    return out
+
+
+def assign_only(repo: str, tok: str, issues: list[dict]) -> int:
+    """Set assignees on issues that already exist, matching by exact title."""
+    by_title: dict[str, int] = {}
+    page = 1
+    while True:
+        st, batch = call(
+            "GET", f"/repos/{repo}/issues?state=all&per_page=100&page={page}", tok)
+        if st != 200 or not batch:
+            break
+        for it in batch:
+            if "pull_request" not in it:
+                by_title[it["title"]] = it["number"]
+        page += 1
+    print(f"{len(by_title)} existing issues on {repo}")
+
+    assignable = check_assignable(repo, tok)
+    missing = sorted(k for k, v in PEOPLE.items() if not v)
+    if missing:
+        print(f"\nNo username for: {', '.join(missing)} - their issues stay unassigned.")
+
+    print("\nassigning")
+    changed = skipped = 0
+    for it in issues:
+        num = by_title.get(it["title"])
+        if num is None:
+            print(f"  ?   no issue titled {it['title'][:50]!r}")
+            continue
+        login = PEOPLE.get(it["who"], "")
+        if not login or not assignable.get(login):
+            skipped += 1
+            continue
+        st, r = call("PATCH", f"/repos/{repo}/issues/{num}", tok,
+                     {"assignees": [login]})
+        if st == 200:
+            print(f"  #{num:<3} -> {login}")
+            changed += 1
+        else:
+            print(f"  #{num:<3} FAILED {st} {r.get('message')}")
+    print(f"\n{changed} assigned, {skipped} left alone. "
+          f"https://github.com/{repo}/issues")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true",
                     help="create issues even if the repo already has some")
+    ap.add_argument("--assign-only", action="store_true",
+                    help="assign existing issues from PEOPLE; creates nothing. "
+                         "Use after a teammate accepts their collaborator invite, "
+                         "or after filling in a missing username.")
     ap.add_argument("--repo", default=REPO)
     args = ap.parse_args()
 
@@ -153,6 +216,9 @@ def main() -> int:
         print(f"auth failed ({st}): {me.get('message')}")
         return 1
     print(f"authenticated as {me['login']}")
+
+    if args.assign_only:
+        return assign_only(args.repo, tok, issues)
 
     st, existing = call("GET", f"/repos/{args.repo}/issues?state=all&per_page=1", tok)
     if st != 200:
@@ -190,16 +256,7 @@ def main() -> int:
         else:
             print(f"  {st} {title}: {m.get('message')}")
 
-    assignable: dict[str, bool] = {}
-    for who, login in PEOPLE.items():
-        if not login:
-            continue
-        st, _ = call("GET", f"/repos/{args.repo}/assignees/{login}", tok)
-        assignable[login] = (st == 204)
-        if not assignable[login]:
-            print(f"\nwarning: {login} ({who}) is not a collaborator on {args.repo},\n"
-                  f"         so their issues will be created unassigned. Add them\n"
-                  f"         under Settings > Collaborators, then assign in the UI.")
+    assignable = check_assignable(args.repo, tok)
 
     print("\nissues")
     for it in issues:
@@ -217,6 +274,12 @@ def main() -> int:
                   f"{r.get('errors', '')}")
             return 1
 
+    unassigned = [it["who"] for it in issues
+                  if not assignable.get(PEOPLE.get(it["who"], ""))]
+    if unassigned:
+        print(f"\n{len(unassigned)} issue(s) created unassigned. Once the people "
+              f"below\ncan be assigned, run:  python3 scripts/create_issues.py "
+              f"--assign-only\n  " + ", ".join(sorted(set(unassigned))))
     print(f"\nDone. https://github.com/{args.repo}/issues")
     return 0
 
