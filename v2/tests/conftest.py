@@ -72,11 +72,11 @@ def any_preset(request) -> GameConfig:
     return PRESETS[request.param]
 
 
-def pytest_addoption(parser):
-    parser.addoption("--fuzz-games", type=int, default=200,
-                     help="games per fuzz test (CI uses 200; run 50000 locally)")
-
-
 @pytest.fixture
 def fuzz_games(request) -> int:
+    """How many games the invariant fuzz tests (#5) should play.
+
+    The --fuzz-games option is declared in the rootdir conftest.py, because
+    pytest only reads pytest_addoption from there.
+    """
     return request.config.getoption("--fuzz-games")
