@@ -26,10 +26,22 @@ from v2.experiments.arena import CSV_FIELDS, MIN_GAMES, run_match
 from v2.experiments.elo import (bootstrap_ci, fit_elo, fmt_ci, markdown_table,
                                 pairwise_table, wilson_ci)
 
-#: MCTS (#10) is not implemented yet, so it is not in the default ladder. Add
-#: it with --agents once it lands: it is the one agent that needs no eval, so
-#: it separates "our search is good" from "our eval is good".
-DEFAULT_AGENTS = ["random", "greedy", "minimax:2", "minimax:3",
+#: The default ladder.
+#:
+#: minimax:3 is deliberately absent. Plain minimax returns *identical* root
+#: values to alpha-beta at the same depth (asserted on 90 positions in
+#: test_minimax.py), so it is the same playing strength and would only add a
+#: duplicate rung - measured at 20 seconds a game against about 0.1s for
+#: alphabeta:3, which worked out at 11+ hours for its pairings alone.
+#: minimax:2 stays, and is what supports the "minimax:D and alphabeta:D are
+#: statistically tied on strength, and far apart on time" claim. The cost of
+#: pruning belongs in Table B (#13), which measures it on a fixed position set
+#: where the comparison is clean.
+#:
+#: MCTS (#10) is not implemented yet. Add it with --agents once it lands: it
+#: is the one agent that needs no eval, so it separates "our search is good"
+#: from "our eval is good".
+DEFAULT_AGENTS = ["random", "greedy", "minimax:2",
                   "alphabeta:2", "alphabeta:3", "alphabeta:4"]
 
 OUT_DIR = "results"
