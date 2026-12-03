@@ -91,8 +91,21 @@ class GameConfig:
 #: The config the game ships as. Experiments default to this.
 STANDARD = GameConfig()
 
-#: Small, fast config for the demo and for cheap experiment cells.
+#: Demo preset: shortest possible game, for showing the whole arc in the
+#: presentation. NOT for experiments - S=1 means the first line wins outright,
+#: and since the 1-2-2 schedule ends on P1, NOT_LAST hands P2 the first phase-2
+#: move and therefore the game. Measured: P1 wins 12.8% (384 games,
+#: greedy v greedy). Use SMALL for cheap experiment cells instead.
 QUICK = GameConfig(N=6, K=4, P=6, S=1, M=30)
 
-PRESETS = {"standard": STANDARD, "quick": QUICK,
+#: The cheap experiment config. Balanced and short: P1 wins 50.3%
+#: (45.3-55.2, 384 games, greedy v greedy), 21.7 plies average, no draws, the
+#: turn cap never binds. Roughly 70x faster per game than STANDARD at the same
+#: search depth, which is what makes 384 games per cell affordable everywhere.
+SMALL = GameConfig(N=6, K=4, P=8, S=2, M=30)
+
+PRESETS = {"standard": STANDARD, "small": SMALL, "quick": QUICK,
            "large": GameConfig(N=10, K=6, P=12, S=3, M=60)}
+
+#: Configs the experiments should use. QUICK is excluded deliberately.
+EXPERIMENT_PRESETS = {"standard": STANDARD, "small": SMALL}
