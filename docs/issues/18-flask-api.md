@@ -5,7 +5,12 @@ milestone: v2.0
 assignee: KAMALESH
 ---
 
-File: `v2/web/app.py`. Depends on #6, #12.
+File: `v2/web/app.py`. Depends on #2 (the stubs) only.
+
+Write the whole thing today against the stub interface: the routes, the
+server-side game dict, the JSON shapes and the `events` list are all structure,
+not game logic. Wire it to #6 for an opponent as soon as that lands, and swap in
+#9 when it exists — the agent is just a constructor argument.
 
 The seam between the Python engine and the browser. Keep it thin: no game logic
 here, it only translates `core` into JSON. If a rule ends up implemented in
@@ -40,7 +45,7 @@ wrong.
 ### Other
 - Reject illegal moves with 400 and a readable message
 - The AI move runs with a time budget and returns `ai_stats` (depth, nodes,
-  time, eval) so the analysis panel in #25 has something to show
+  time, eval) so the analysis panel in #22 has something to show
 - Long AI thinks must not block the UI thread — return immediately with a job
   id and poll, or cap the budget at ~3s
 

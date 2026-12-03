@@ -5,7 +5,7 @@ milestone: v2-experiments
 assignee: SARTHAK
 ---
 
-Files: `v2/experiments/elo.py`, `exp_ladder.py`. Depends on #14.
+Files: `v2/experiments/elo.py`, `exp_ladder.py`. Depends on #11.
 
 The headline table. Round-robin every agent against every other, fit Elo, print
 it as markdown straight into the report.

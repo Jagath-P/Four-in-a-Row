@@ -5,7 +5,7 @@ milestone: v2-experiments
 assignee: VIDIT
 ---
 
-File: `v2/experiments/exp_eval.py`. Depends on #10, #12, #14.
+File: `v2/experiments/exp_eval.py`. Depends on #7, #9, #11.
 
 The ablation that defends the original part of the project. Table B shows the
 search works, which every group can show. This one shows the *eval* works, and
@@ -26,7 +26,7 @@ played as `alphabeta:3` against the full eval, 384 games, colours swapped.
 
 ### What to look for
 - **Double-threat** should be the biggest single contributor. If it isn't,
-  something is wrong with #10
+  something is wrong with #7
 - **Reachability** should matter a lot under `one_step` and barely at all under
   `teleport`. Run both and report the contrast — it is a clean demonstration
   that eval design depends on the rules, and it is a result nobody else will have

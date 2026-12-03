@@ -56,10 +56,10 @@ mkmilestone() {
   gh api "repos/$REPO/milestones" -f title="$1" -f due_on="$2" -f description="$3" \
     >/dev/null 2>&1 && echo "  $1" || echo "  $1 (exists)"
 }
-mkmilestone "v2-engine"      "2026-12-04T23:59:59Z" "Rules, state, moves, referee, tests"
-mkmilestone "v2-bots"        "2026-12-05T23:59:59Z" "Eval, minimax, alpha-beta, MCTS"
-mkmilestone "v2-experiments" "2026-12-06T23:59:59Z" "Tables A-D and the figures"
-mkmilestone "v2.0"           "2026-12-07T23:59:59Z" "Frontend, report, deck, submission"
+mkmilestone "v2-engine"      "2026-12-03T23:59:59Z" "Rules, stubs, core engine, referee, tests"
+mkmilestone "v2-bots"        "2026-12-04T23:59:59Z" "Eval, minimax, alpha-beta, MCTS"
+mkmilestone "v2-experiments" "2026-12-05T23:59:59Z" "Tables A-D and the figures"
+mkmilestone "v2.0"           "2026-12-05T23:59:59Z" "Frontend, report, deck, submission"
 
 # --- issues ----------------------------------------------------------------
 say "Issues"

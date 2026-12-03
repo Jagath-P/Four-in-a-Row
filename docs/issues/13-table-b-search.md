@@ -5,7 +5,7 @@ milestone: v2-experiments
 assignee: KAMALESH
 ---
 
-File: `v2/experiments/exp_search.py`. Depends on #11, #12.
+File: `v2/experiments/exp_search.py`. Depends on #8, #9.
 
 What each search feature actually bought. Measured on a **fixed set of 200
 saved positions** rather than in games, so every variant searches exactly the

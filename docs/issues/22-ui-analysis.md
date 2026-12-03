@@ -5,7 +5,7 @@ milestone: v2.0
 assignee: JAGATH
 ---
 
-Depends on #21, #23. Last thing to build, first thing to cut if time runs short.
+Depends on #18, #20. Last thing to build, first thing to cut if time runs short.
 
 A toggle that shows what the AI is thinking. Worth building because it makes the
 search visible in the demo, and "show us it is actually searching" is a question

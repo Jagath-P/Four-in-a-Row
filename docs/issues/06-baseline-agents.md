@@ -5,7 +5,13 @@ milestone: v2-bots
 assignee: JAGATH
 ---
 
-Files: `v2/agents/base.py`, `random_agent.py`, `greedy.py`. Depends on #5.
+Files: `v2/agents/base.py`, `random_agent.py`, `greedy.py`. Depends on #2 (the
+stubs) to write, #3 to run.
+
+`RandomAgent` only calls `legal_moves`, so it can be written and tested the
+moment the stubs are up. `GreedyAgent` needs `evaluate` from #7 to score well,
+but it can be written against the signature and verified against a placeholder
+eval that returns the piece-count difference.
 
 The bottom two rungs of the Elo ladder. Random anchors the Elo scale at 0, and
 Greedy is what proves the eval function is worth anything.
@@ -29,5 +35,5 @@ play the same game every time and the match tells you nothing.
 ### Done when
 - [ ] Both play full games under every config in the option table
 - [ ] Neither ever returns an illegal move across 1000 games
-- [ ] Greedy beats Random at >= 90% over 384 games (if not, the eval in #10 is wrong, not this)
+- [ ] Greedy beats Random at >= 90% over 384 games (if not, the eval in #7 is wrong, not this)
 - [ ] Same seed → same game

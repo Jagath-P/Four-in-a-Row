@@ -5,7 +5,7 @@ milestone: v2-experiments
 assignee: PRASHANT
 ---
 
-File: `v2/experiments/exp_length.py`. Depends on #14. Also reads existing CSVs.
+File: `v2/experiments/exp_length.py`. Depends on #11. Also reads existing CSVs.
 
 M=50 was a guess. This checks whether it is the right guess, which matters
 because M controls both how often games end in an anticlimactic cap-out and how

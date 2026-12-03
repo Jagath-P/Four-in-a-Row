@@ -1,82 +1,124 @@
 # Plan
 
-27 issues in `docs/issues/`, created on GitHub by `scripts/create_issues.sh`.
-Submission is 7 Dec, presentation 8 Dec.
+24 issues in `docs/issues/`, created on GitHub by `scripts/create_issues.sh`.
 
-## Critical path
+Three working days: **3, 4 and 5 December**. Presentation is the 8th, so the 6th
+and 7th are buffer, not plan. Anything that needs those two days is already late.
 
-Four issues that block other people. If one of these slips, say so on the issue
-the same day rather than at standup, because somebody is sitting idle waiting.
+## The one real dependency
+
+Almost everything in this project is independent. There is exactly one hard
+chain, and it all sits inside a single issue on purpose:
 
 ```
-#2 scaffolding ──► #3 state ──► #4 lines ──► #5 moves ──► #6 referee ──► everything
-                                                  │
-                                                  └──► #10 eval ──► #12 alpha-beta
+#2 stubs (1 hour) ──► everyone works in parallel from here
+                 └──► #3 core engine ──► things start actually running
 ```
 
-`#2` first, because it merges every module as a stub with the signatures filled
-in. After that everyone can write against a real import instead of waiting for
-someone else's file to appear. `#5 moves` is the narrowest point — every agent
-and the whole web layer sit behind it.
+`#3` is the config, state, line detection and move generation as one issue with
+one owner, because it is a genuine chain — move generation cannot be written
+before line detection, which cannot be written before the state representation.
+Splitting that across three people who are each free at different hours means
+two of them sit waiting. One person, one sitting.
 
-## Order of work
+`#2` is what makes the rest parallel, and it is the highest-leverage hour in the
+project. It writes every frozen interface out in full — real dataclasses with
+real field names, function signatures with real types, bodies that just
+`raise NotImplementedError`. After that everyone writes real code against a real
+import. Their code does not *run* until `#3` lands, but it gets written, and
+writing it is the slow part.
 
-**Day 1 — engine.** `#1` rule decisions (everyone replies, defaults win by end
-of day) and `#2` scaffolding land first, then `#3`, `#4`, `#5`, `#6` in that
-order. `#7` openings and `#8` tests follow behind. Tag `v2-engine`.
+So: **`#2` first thing this morning, then `#3` starts immediately and everyone
+else starts in parallel.**
 
-**Day 2 — bots.** `#9` baselines and `#10` eval start as soon as `#5` is in.
-`#11` plain minimax before `#12` alpha-beta, because `#11` produces the fixture
-`#12` is checked against. `#13` MCTS last. Tag `v2-bots`.
+## What each person can do today with nothing blocking them
 
-**Day 3 — experiments.** `#14` arena first, it is the only thing the other six
-depend on. Then `#15`–`#18` in parallel. **Start the long runs before going to
-bed** — Table A is roughly 14,000 games and it is the one the report leads with.
-`#19` and `#20` read the CSVs the others produced, so they cost almost nothing.
-Tag `v2-experiments`.
+Once `#2` is pushed, every item below can be written without waiting on anybody.
 
-**Day 4 — frontend and writing.** `#21` API, then `#22` and `#23` together.
-`#26` README and report, `#27` deck. Tag `v2.0`.
+| | Today, independent | Then |
+|---|---|---|
+| **Vidit** | `#3` the core engine — the critical path, start as soon as `#2` is up | `#7` eval |
+| **Kamalesh** | `#4` referee, openings, GameRecord — only calls the stub interface. `#18` the Flask API — routes, the event schema, the server-side game dict, all shape and no logic | `#8`, `#9` |
+| **Sarthak** | `#2` stubs first, then `#19` the UI design system — pure HTML/CSS against a static mock board, zero Python. Then `#12` the Elo maths, testable on a synthetic CSV | `#11`, `#15` |
+| **Jagath** | `#6` baseline agents against the stub interface. `#21` the new-game and results screens | `#23` README |
+| **Prashant** | `#5` the board-from-string test helper and the fixtures — pure string parsing, no engine needed | `#16`, `#24` |
 
-The frontend going last is deliberate. It is the most visible part and the most
-tempting thing to start on, but it is also the only part that cannot be
-parallelised against an engine that does not exist yet, and every hour spent on
-CSS before `#14` runs is an hour the experiments do not get.
+The board-from-string helper is worth calling out as the first thing Prashant
+does, because every test in the repo uses it:
+
+```python
+board_from_str("""
+    . . . . . .
+    . 1 1 1 1 .
+    . . 2 . . .
+""")
+```
+
+## Day by day
+
+**Today, 3 Dec — engine day.** `#1` rule decisions settled in the morning
+(reply on the issue, defaults win), `#2` stubs within the hour, `#3` the engine
+by tonight, `#4` written against the stubs and run the moment `#3` lands. `#5`
+fixtures, `#6` baselines, `#19` CSS all proceed in parallel. Tag `v2-engine`.
+
+**Tomorrow, 4 Dec — bots and experiments.** `#7` eval and `#9` alpha-beta are
+the day's critical path; `#8` plain minimax comes first because it produces the
+fixture `#9` is checked against. `#11` arena as soon as `#4` is green, then
+**start the long runs before going to bed** — Table A is roughly 14,000 games
+and it is the table the report leads with. Tag `v2-bots`.
+
+**Day after, 5 Dec — frontend, results, writing.** `#20` UI interaction on top
+of `#19`. Tables come out of the overnight CSVs. `#23` report, `#24` deck.
+Tag `v2-experiments`, then `v2.0`.
+
+Three days means the overnight run on the 4th is not optional. It is the only
+night there is. If `#11` is not working by the evening of the 4th, drop the
+ladder to 4 agents instead of 9 and run it anyway — a small ladder with real
+confidence intervals beats a big one with 20 games a cell.
 
 ## If time runs out
 
-Cut in this order, from the top: `#25` analysis overlay, `#20` turn-cap
-experiment, `#13` MCTS, `#17` Table C.
+Cut in this order, from the top:
 
-Protect these four at all costs — they are the submission:
-- `#5` move generation, correct and tested
-- `#12` alpha-beta, working
-- `#15` Table A, the Elo ladder with confidence intervals
-- `#23` a UI someone can actually play
+1. `#22` analysis overlay
+2. `#17` turn-cap experiment
+3. `#10` MCTS — you still have three techniques without it (greedy, plain
+   minimax, alpha-beta) at several depths, which is what was promised
+4. `#14` Table C, trimmed to three rows instead of six
+5. The pie-rule opening in `#4`, leaving alternate and 1-2-2
+
+Protect these five. They are the submission:
+
+- `#3` move generation, correct and tested
+- `#9` alpha-beta, working
+- `#12` Table A, the Elo ladder with confidence intervals
+- `#20` a UI someone can actually play
+- `#23` the report
+
+## The four tables
+
+The report is built around these.
+
+| | What it shows | Issue |
+|---|---|---|
+| **A** | Elo ladder: random → greedy → minimax → alpha-beta, with CIs | #12 |
+| **B** | What each search feature bought: nodes, time, effective branching factor | #13 |
+| **C** | What each eval component bought — the originality table | #14 |
+| **D** | Is the game fair: P1 win rate across openings and configs | #15 |
+
+Minimum **384 games per cell**. At n=10 the 95% interval on a win rate is about
++/-31%, which cannot distinguish anything; 384 brings it to roughly +/-5%.
 
 ## Commits and tags
 
 - One feature per commit, from the person who wrote it. The TA reads the history
-  to see who did what, so a single giant commit from one account looks bad
-- Reference the issue in the message: `core: line detection and clearing (#4)`
-- Branch per issue, PR into main, somebody else reviews. With five people on one
-  repo for four days, pushing straight to main will cost more time in conflicts
-  than reviews cost
+  to see who did what, so one giant commit from one account looks bad
+- Reference the issue: `core: line detection and clearing (#3)`
+- **Push to main directly for the first day.** With three days and five people,
+  PR review ceases to be worth its latency; the usual advice does not apply at
+  this timescale. Pull often instead, and keep to your own files — the module
+  layout in ARCHITECTURE.md exists so that two people are never in the same file
 - `git pull` before starting anything. The `v1/` move rewrote every path
 - Tags at each milestone: `v2-engine`, `v2-bots`, `v2-experiments`, `v2.0`.
-  Pushed tags are awkward to change, so do not move or rename them afterwards
-- Draft a GitHub Release for `v2.0` at the end, the way `v1.0` was done
-
-## The four tables
-
-The report is built around these. Each has an owner and an issue.
-
-| | What it shows | Issue |
-|---|---|---|
-| **A** | Elo ladder: random → greedy → minimax → alpha-beta → MCTS, with CIs | #15 |
-| **B** | What each search feature bought: nodes, time, effective branching factor | #16 |
-| **C** | What each eval component bought — the originality table | #17 |
-| **D** | Is the game fair: P1 win rate across openings and board configs | #18 |
-
-Minimum **384 games per cell**. At n=10 the 95% interval on a win rate is about
-+/-31%, which cannot distinguish anything; 384 brings it to about +/-5%.
+  Pushed tags are awkward to change, so do not move or rename them after
+- Draft a GitHub Release for `v2.0`, the way `v1.0` was done

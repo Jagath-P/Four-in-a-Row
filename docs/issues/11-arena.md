@@ -5,7 +5,7 @@ milestone: v2-experiments
 assignee: SARTHAK
 ---
 
-File: `v2/experiments/arena.py`. Depends on #6, #9.
+File: `v2/experiments/arena.py`. Depends on #4, #6.
 
 Every table in the report comes out of this one harness, so it lands before any
 individual experiment. Four things it must get right, because all four are ways

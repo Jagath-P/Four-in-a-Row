@@ -5,8 +5,8 @@ milestone: v2-experiments
 assignee: PRASHANT
 ---
 
-File: `v2/experiments/exp_snowball.py`. Depends on #14. Reads existing CSVs, so
-it is cheap — no new games needed if #15 and #18 have already run.
+File: `v2/experiments/exp_snowball.py`. Depends on #11. Reads existing CSVs, so
+it is cheap — no new games needed if #12 and #15 have already run.
 
 Our scoring mechanic creates a feedback loop and the direction is not obvious,
 which is exactly what makes it worth measuring.

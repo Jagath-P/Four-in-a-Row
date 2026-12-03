@@ -1,27 +1,42 @@
 ---
-title: "Repo scaffolding: v2/ package, requirements, pytest, CI"
+title: "Repo scaffolding and interface stubs — do this in the first hour"
 labels: area:infra, prio:P0
 milestone: v2-engine
 assignee: SARTHAK
 ---
 
-Unblocks everyone, so it lands first. Layout is specified in
-`docs/ARCHITECTURE.md` — follow it exactly, including the import direction rule.
+**This is the issue that makes everything else parallel.** Until it lands, four
+people are blocked on one person finishing the engine. Once it lands, everybody
+can write real code against a real import that type-checks and can be called,
+and only the running of it waits on #3.
+
+Nothing here is hard. It is about an hour of work. Do it before anything else
+today, push straight to main, and tell the group in the chat.
 
 ### Scope
-- `v2/` package with the directory tree from ARCHITECTURE.md, every module a
-  stub containing only the frozen signatures and `raise NotImplementedError`
+- `v2/` as laid out in `docs/ARCHITECTURE.md`, following the import direction
+  rule. Every module exists as an importable file
+- **Every function and class in the four frozen interfaces written out in full**
+  — real signatures, real type hints, real docstrings, body
+  `raise NotImplementedError`. `GameConfig`, `GameState`, `Move`, `UndoRecord`,
+  `Agent`, `Budget`, `GameRecord` are **real dataclasses with real fields**, not
+  stubs, because downstream code constructs them and reads their attributes:
+  ```python
+  def legal_moves(state: GameState) -> list[Move]:
+      """Every legal move for state.to_move. Never empty (PASS backstops it)."""
+      raise NotImplementedError
+  ```
+  Getting the field names right matters more than anything else in this issue.
+  Downstream code is written against them, and renaming `turns_used` tomorrow
+  breaks four people at once
 - `requirements.txt`: flask, numpy, pytest, matplotlib. Nothing else without
-  discussion — `v2/core` and `v2/agents` stay standard-library + numpy
+  discussion; `core` and `agents` stay standard library plus numpy
 - `pytest.ini` with `testpaths = v2/tests`
 - `.github/workflows/test.yml` running pytest on push and PR
-- `results/.gitkeep`
-- Update `.gitignore` for `__pycache__`, `.pytest_cache`, `*.pyc`
+- `results/.gitkeep`, and `.gitignore` for `__pycache__`, `.pytest_cache`, `*.pyc`
 
 ### Done when
-- [ ] `pytest` runs green on an empty suite
-- [ ] CI badge green on main
-- [ ] Every module in ARCHITECTURE.md exists as an importable stub
-
-Merging the stubs first means nobody has to wait for anyone else's file to
-exist before they can write against it.
+- [ ] `python -c "import v2.core.moves, v2.agents.base, v2.web.app"` works
+- [ ] `pytest` runs green on an empty suite, CI green on main
+- [ ] Every name in the frozen-interfaces section of ARCHITECTURE.md exists
+- [ ] Posted in the group chat that main is ready to build on

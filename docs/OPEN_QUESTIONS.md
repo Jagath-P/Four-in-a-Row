@@ -7,6 +7,25 @@ written; changing them afterwards means rewriting move generation.
 
 Each item has a recommendation so this can be settled in one sitting.
 
+## The cheap fix: ship fewer options
+
+Before reading the five questions, note that most of them are an option-surface
+problem rather than a rules problem. The option table in RULES.md allows a large
+space of configurations, and the awkward cases all live in its corners. Shipping
+two supported configs makes three of the four unreachable:
+
+- **STANDARD** — 8x8, K=5, P=10, S=3, M=50, teleport moves, adjacent drops
+- **QUICK** — 6x6, K=4, P=8, S=1, M=30, for the demo and for fast experiments
+
+On STANDARD, Q2 is provably impossible, Q4 is impossible if `GameConfig`
+validates `P` as even, and Q1 is close enough to impossible that a three-line
+fallback covers it. Everything else stays available as an experimental option
+for the fairness experiment to sweep, it just is not what the game ships as.
+
+Decide the rules anyway — the engine still needs defined behaviour, and the
+experiments deliberately run the experimental configs. But the amount of careful
+edge-case work needed drops a lot.
+
 ---
 
 ### Q1. Phase 1 deadlock: a player has no legal placement

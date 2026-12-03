@@ -5,13 +5,13 @@ milestone: v2.0
 assignee: JAGATH
 ---
 
-Depends on #21, #22.
+Depends on #18, #19.
 
 ### New game screen
 Every option from the RULES.md table, with the defaults preselected and a
 live-updating preview of the board size. Opponent choice: human, or any agent
 from the ladder with its depth. Show each agent's Elo from Table A next to it
-once #15 lands — a difficulty picker backed by measured ratings is a nice touch
+once #12 lands — a difficulty picker backed by measured ratings is a nice touch
 and costs nothing.
 
 Presets so a demo does not need fiddling: **Standard** (8x8, K=5, the shipped
@@ -23,7 +23,7 @@ nobody will sit through a full 8x8 game in front of the room.
 
 ### Pie rule prompt
 If the pie opening is selected, P2 needs a clear "keep this side or swap?" modal
-after P1's first placement. Depends on #7.
+after P1's first placement. Depends on #4.
 
 ### Results screen
 Winner, final scores, game length, the full move list, and the score events on a

@@ -10,6 +10,6 @@ The original Connect 4 version (minimax with alpha-beta) is in [`v1/`](v1/) and 
 - [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) — rule cases still to be decided
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module layout and the frozen interfaces
 - [docs/PLAN.md](docs/PLAN.md) — milestones, critical path and the four results tables
-- [docs/issues/](docs/issues/) — the 27 work items, created on GitHub by `scripts/create_issues.sh`
+- [docs/issues/](docs/issues/) — the 24 work items, created on GitHub by `scripts/create_issues.sh`
 
 Work in progress.

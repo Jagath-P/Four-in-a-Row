@@ -5,7 +5,7 @@ milestone: v2-experiments
 assignee: SARTHAK
 ---
 
-File: `v2/experiments/exp_fairness.py`. Depends on #7, #14.
+File: `v2/experiments/exp_fairness.py`. Depends on #4, #11.
 
 Is the game we invented actually fair? The question cannot be answered by
 reasoning, only measured, and measuring it is the part of the report that is

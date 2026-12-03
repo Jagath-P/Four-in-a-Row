@@ -5,11 +5,11 @@ milestone: v2-bots
 assignee: KAMALESH
 ---
 
-File: `v2/agents/minimax.py`. Depends on #5, #10.
+File: `v2/agents/minimax.py`. Depends on #3, #7.
 
 Fixed-depth negamax with **no** pruning and **no** transposition table. This is
-deliberately the slow one: it is the baseline row of Table B (#16), and it is
-also the correctness oracle for #12, since alpha-beta must return the same value
+deliberately the slow one: it is the baseline row of Table B (#13), and it is
+also the correctness oracle for #9, since alpha-beta must return the same value
 as plain minimax at the same depth. If it doesn't, alpha-beta is broken.
 
 ### Scope
@@ -24,7 +24,7 @@ as plain minimax at the same depth. If it doesn't, alpha-beta is broken.
 - [ ] Node count at depth d is close to the branching factor to the power d
       (sanity check that nothing is secretly pruning)
 - [ ] On 100 saved positions, records value and best move to a JSON fixture that
-      #12 asserts against
+      #9 asserts against
 
 That fixture is the deliverable that matters. Without it there is no way to know
 whether a fast alpha-beta is fast because it prunes or fast because it is wrong.

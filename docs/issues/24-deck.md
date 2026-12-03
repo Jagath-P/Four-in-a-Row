@@ -5,12 +5,12 @@ milestone: v2.0
 assignee: PRASHANT
 ---
 
-Depends on #24, #26. The thing actually being graded in the room.
+Depends on #21, #23. The thing actually being graded in the room.
 
 ### Deck
 1. The problem with "another Connect 4", and what we changed
 2. The rules in one slide — a diagram of the two phases, not a wall of bullets
-3. Where each mechanic came from (the lineage slide from #26)
+3. Where each mechanic came from (the lineage slide from #23)
 4. Why it cannot be solved: the 10^22 vs Connect 4's 4.5x10^12 comparison
 5. The engine and the search, one slide each
 6. The eval function — the originality slide, spend the most time here

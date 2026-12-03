@@ -5,7 +5,7 @@ milestone: v2.0
 assignee: KAMALESH
 ---
 
-Files: `v2/web/static/js/`. Depends on #21, #22. Pair with whoever takes #22.
+Files: `v2/web/static/js/`. Depends on #18, #19. Pair with whoever takes #19.
 
 Makes the board playable. The engine already sends the legal-move list and the
 event list, so this is rendering and timing — do not recompute any rule here.
@@ -24,7 +24,7 @@ event list, so this is rendering and timing — do not recompute any rule here.
   "placement complete, movement begins" rather than silently switching modes
 
 ### Animations
-Driven by the `events` list from #21, played in sequence:
+Driven by the `events` list from #18, played in sequence:
 - Piece slides between cells on a transform transition, ~150ms, ease-out
 - **The clear.** This is the signature moment of the game and deserves the most
   work: the completed line flashes along its axis, then the pieces travel to the

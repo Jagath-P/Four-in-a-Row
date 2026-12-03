@@ -5,7 +5,7 @@ milestone: v2-engine
 assignee: PRASHANT
 ---
 
-File: `v2/tests/`. Depends on #5, #6.
+File: `v2/tests/`. Depends on #3, #4.
 
 The per-issue tests cover each module. This issue covers the things that only
 break when the modules are combined, which is where the bugs that ruin
@@ -37,7 +37,7 @@ experiments actually live.
 ### Done when
 - [ ] Fuzz passes 5,000 games across at least 4 configs with every invariant on
 - [ ] Suite runs in under 60s in CI
-- [ ] The board-from-string helper is used by at least the #4 and #5 tests
+- [ ] The board-from-string helper is used by at least the #3 and #3 tests
 
 The incremental-key check is the one that matters most. A Zobrist bug does not
 crash, it just silently corrupts the transposition table, and you will blame the

@@ -5,7 +5,7 @@ milestone: v2-bots
 assignee: KAMALESH
 ---
 
-File: `v2/agents/mcts.py`. Depends on #5, #10. Start only after #11 is merged.
+File: `v2/agents/mcts.py`. Depends on #3, #7. Start only after #8 is merged.
 
 The second search family, and the most useful contrast in the report: it needs
 no hand-written eval, so putting it against alpha-beta separates "our search is

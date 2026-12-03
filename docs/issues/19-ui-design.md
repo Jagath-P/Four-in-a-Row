@@ -5,7 +5,11 @@ milestone: v2.0
 assignee: SARTHAK
 ---
 
-Files: `v2/web/templates/`, `v2/web/static/css/`. Depends on #21.
+Files: `v2/web/templates/`, `v2/web/static/css/`. **Depends on nothing.**
+Build it today against a hardcoded board in the HTML — a static arrangement of
+pieces, scores and reserve counts typed in by hand. #20 wires it to the real
+API later. This is the single most independent issue in the repo, which is why
+it is a good one to do while the engine is still being written.
 
 The brief is a frontend that looks **designed, not generated**. That is a real
 requirement — the last submission lost marks partly for not standing out, and
@@ -38,7 +42,7 @@ novel part of the game and a spectator has to be able to follow it.
 
 ### Board rendering
 CSS grid of cells, pieces as absolutely-positioned elements with `transform`.
-Position pieces by transform rather than by grid cell, because #23 needs to
+Position pieces by transform rather than by grid cell, because #20 needs to
 animate them between cells and transforms are the only thing that animates
 smoothly.
 
@@ -47,4 +51,4 @@ smoothly.
 - [ ] Palette entirely in custom properties, no hardcoded colours anywhere
 - [ ] Legible on a projector: check at 1024x768 and at 200% zoom
 - [ ] No framework CSS in the repo
-- [ ] A screenshot posted in this issue for the group to react to before #23 starts
+- [ ] A screenshot posted in this issue for the group to react to before #20 starts
