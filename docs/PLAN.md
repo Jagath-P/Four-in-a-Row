@@ -1,6 +1,6 @@
 # Plan
 
-24 issues in `docs/issues/`, created on GitHub by `scripts/create_issues.sh`.
+24 issues in `docs/issues/`, created on GitHub by `scripts/create_issues.py`.
 
 Three working days: **3, 4 and 5 December**. Presentation is the 8th, so the 6th
 and 7th are buffer, not plan. Anything that needs those two days is already late.
