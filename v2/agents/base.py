@@ -36,8 +36,20 @@ class Agent(Protocol):
     def stats(self) -> dict: ...
 
 
-def parse_spec(spec: str) -> Agent:
-    """Build an agent from a string. TODO(#6).
+#: Flags understood after the depth in an alphabeta spec, mapped to the
+#: constructor keyword they set. Table B (#13) drives its rows through these.
+_AB_FLAGS = {
+    "no-ordering": ("ordering", False),
+    "no-tt": ("tt", False),
+    "no-iterative": ("iterative", False),
+    "no-filter": ("candidate_filter", False),
+    "no-beam": ("beam", None),
+    "plain": None,  # expands to all of the above
+}
+
+
+def parse_spec(spec: str, seed: int = 0, weights: dict | None = None) -> Agent:
+    """Build an agent from a string.
 
     One parser shared by the arena, the experiments and the web UI, so a spec
     written in a CLI flag means the same thing everywhere:
@@ -47,6 +59,70 @@ def parse_spec(spec: str) -> Agent:
         minimax:3
         alphabeta:4
         alphabeta:4,no-tt,no-ordering
+        alphabeta:3,plain          -- every optional feature off
+        alphabeta:4,beam=40        -- beam width
+        alphabeta:4,radius=3       -- candidate filter radius
         mcts:1000
+        mcts:1000,uniform          -- unbiased playouts
+
+    `seed` is threaded into the agent so parallel arena workers never share an
+    RNG, and `weights` lets the eval ablation (#14) swap the weight dict
+    without going through a file.
     """
-    raise NotImplementedError
+    # imported here: these modules import base, so a top-level import cycles
+    from v2.agents.alphabeta import AlphaBetaAgent
+    from v2.agents.greedy import GreedyAgent
+    from v2.agents.mcts import MCTSAgent
+    from v2.agents.minimax import MinimaxAgent
+    from v2.agents.random_agent import RandomAgent
+
+    head, _, rest = spec.strip().partition(":")
+    head = head.strip().lower()
+    parts = [p.strip() for p in rest.split(",") if p.strip()]
+
+    def number(default: int) -> int:
+        if not parts:
+            return default
+        try:
+            return int(parts[0])
+        except ValueError:
+            raise ValueError(f"{spec!r}: expected a number after {head!r}, "
+                             f"got {parts[0]!r}") from None
+
+    if head == "random":
+        return RandomAgent(seed=seed)
+    if head == "greedy":
+        return GreedyAgent(seed=seed, weights=weights)
+    if head == "minimax":
+        return MinimaxAgent(depth=number(2), weights=weights, seed=seed)
+    if head == "mcts":
+        iterations = number(1000)
+        flags = {p for p in parts[1:]}
+        unknown = flags - {"uniform", "biased"}
+        if unknown:
+            raise ValueError(f"{spec!r}: unknown mcts flag(s) {sorted(unknown)}")
+        return MCTSAgent(iterations=iterations, seed=seed, weights=weights,
+                         biased_playouts="uniform" not in flags)
+    if head == "alphabeta":
+        kwargs: dict = {"depth": number(3), "weights": weights, "seed": seed}
+        for flag in parts[1:]:
+            key, _, value = flag.partition("=")
+            if key == "beam" and value:
+                kwargs["beam"] = int(value)
+            elif key == "radius" and value:
+                kwargs["candidate_radius"] = int(value)
+            elif key == "plain":
+                for f, pair in _AB_FLAGS.items():
+                    if pair:
+                        kwargs[pair[0]] = pair[1]
+            elif key in _AB_FLAGS and _AB_FLAGS[key]:
+                k, v = _AB_FLAGS[key]
+                kwargs[k] = v
+            else:
+                raise ValueError(
+                    f"{spec!r}: unknown alphabeta flag {flag!r}; "
+                    f"expected one of {sorted(_AB_FLAGS)} or beam=N / radius=N")
+        return AlphaBetaAgent(**kwargs)
+
+    raise ValueError(f"unknown agent spec {spec!r}; expected one of "
+                     f"random, greedy, minimax:D, alphabeta:D, mcts:N")
