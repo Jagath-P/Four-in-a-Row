@@ -11,8 +11,8 @@ Almost everything in this project is independent. There is exactly one hard
 chain, and it all sits inside a single issue on purpose:
 
 ```
-#2 stubs (1 hour) ──► everyone works in parallel from here
-                 └──► #3 core engine ──► things start actually running
+#2 stubs  ──► everyone works in parallel from here   [DONE, already committed]
+          └──► #3 core engine ──► things start actually running
 ```
 
 `#3` is the config, state, line detection and move generation as one issue with
@@ -21,15 +21,15 @@ before line detection, which cannot be written before the state representation.
 Splitting that across three people who are each free at different hours means
 two of them sit waiting. One person, one sitting.
 
-`#2` is what makes the rest parallel, and it is the highest-leverage hour in the
-project. It writes every frozen interface out in full — real dataclasses with
-real field names, function signatures with real types, bodies that just
-`raise NotImplementedError`. After that everyone writes real code against a real
-import. Their code does not *run* until `#3` lands, but it gets written, and
-writing it is the slow part.
+`#2` was what made the rest parallel, and **it is already done and committed**.
+Every frozen interface is written out as real code: real dataclasses with real
+field names, signatures with real types, bodies that `raise NotImplementedError`
+with a `TODO(#NN)` pointing at the issue that fills them in. `config.py` is fully
+implemented, as are the state helpers, `wilson_ci`, the ASCII-art test fixtures,
+and a smoke test that fails if anyone renames a field.
 
-So: **`#2` first thing this morning, then `#3` starts immediately and everyone
-else starts in parallel.**
+So nobody is blocked on anything this morning. Code written today will not *run*
+until `#3` lands, but it gets written, and writing it is the slow part.
 
 ## What each person can do today with nothing blocking them
 
@@ -39,7 +39,7 @@ Once `#2` is pushed, every item below can be written without waiting on anybody.
 |---|---|---|
 | **Vidit** | `#3` the core engine — the critical path, start as soon as `#2` is up | `#7` eval |
 | **Kamalesh** | `#4` referee, openings, GameRecord — only calls the stub interface. `#18` the Flask API — routes, the event schema, the server-side game dict, all shape and no logic | `#8`, `#9` |
-| **Sarthak** | `#2` stubs first, then `#19` the UI design system — pure HTML/CSS against a static mock board, zero Python. Then `#12` the Elo maths, testable on a synthetic CSV | `#11`, `#15` |
+| **Sarthak** | `#19` the UI design system — pure HTML/CSS against a static mock board, zero Python. Then `#12` the Elo maths, testable on a synthetic CSV | `#11`, `#15` |
 | **Jagath** | `#6` baseline agents against the stub interface. `#21` the new-game and results screens | `#23` README |
 | **Prashant** | `#5` the board-from-string test helper and the fixtures — pure string parsing, no engine needed | `#16`, `#24` |
 
@@ -57,8 +57,7 @@ board_from_str("""
 ## Day by day
 
 **Today, 3 Dec — engine day.** `#1` rule decisions settled in the morning
-(reply on the issue, defaults win), `#2` stubs within the hour, `#3` the engine
-by tonight, `#4` written against the stubs and run the moment `#3` lands. `#5`
+(reply on the issue, defaults win), `#3` the engine by tonight, `#4` written against the stubs and run the moment `#3` lands. `#5`
 fixtures, `#6` baselines, `#19` CSS all proceed in parallel. Tag `v2-engine`.
 
 **Tomorrow, 4 Dec — bots and experiments.** `#7` eval and `#9` alpha-beta are

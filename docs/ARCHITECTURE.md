@@ -47,11 +47,13 @@ docs/
 import from `core` only. The web layer imports `core` and `agents`. Experiments
 import everything. No cycles, no imports pointing back up.
 
-## Interfaces that are frozen once merged
+## Interfaces that are frozen
 
-Four signatures that everything else is written against. Changing one of these
-after it is merged breaks several people at once, so change them by comment on
-the owning issue, not by pushing.
+**These are already committed as real code in `v2/`.** Fill in the bodies; never
+rename a field or change a signature. Other people's code is already written
+against these names, and `v2/tests/test_smoke.py` asserts them, so a rename
+fails CI immediately. If one genuinely has to change, say so on the owning issue
+first.
 
 ```python
 # core/moves.py

@@ -218,3 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# v2
+__pycache__/
+*.py[cod]
+.pytest_cache/

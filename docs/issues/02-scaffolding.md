@@ -1,42 +1,44 @@
 ---
-title: "Repo scaffolding and interface stubs — do this in the first hour"
+title: "DONE: repo scaffolding and frozen interfaces"
 labels: area:infra, prio:P0
 milestone: v2-engine
 assignee: SARTHAK
 ---
 
-**This is the issue that makes everything else parallel.** Until it lands, four
-people are blocked on one person finishing the engine. Once it lands, everybody
-can write real code against a real import that type-checks and can be called,
-and only the running of it waits on #3.
+**This is already committed. Open it, check the boxes, close it.** It exists so
+the history shows the work and so the rest of the issues have something to point
+at when they say "depends on #2".
 
-Nothing here is hard. It is about an hour of work. Do it before anything else
-today, push straight to main, and tell the group in the chat.
+The point of it was to make the other 22 issues parallel: every frozen interface
+is written out as real code, so nobody has to wait for the engine to exist before
+writing against it, and nobody has to guess at a field name.
 
-### Scope
-- `v2/` as laid out in `docs/ARCHITECTURE.md`, following the import direction
-  rule. Every module exists as an importable file
-- **Every function and class in the four frozen interfaces written out in full**
-  — real signatures, real type hints, real docstrings, body
-  `raise NotImplementedError`. `GameConfig`, `GameState`, `Move`, `UndoRecord`,
-  `Agent`, `Budget`, `GameRecord` are **real dataclasses with real fields**, not
-  stubs, because downstream code constructs them and reads their attributes:
-  ```python
-  def legal_moves(state: GameState) -> list[Move]:
-      """Every legal move for state.to_move. Never empty (PASS backstops it)."""
-      raise NotImplementedError
-  ```
-  Getting the field names right matters more than anything else in this issue.
-  Downstream code is written against them, and renaming `turns_used` tomorrow
-  breaks four people at once
-- `requirements.txt`: flask, numpy, pytest, matplotlib. Nothing else without
-  discussion; `core` and `agents` stay standard library plus numpy
-- `pytest.ini` with `testpaths = v2/tests`
-- `.github/workflows/test.yml` running pytest on push and PR
-- `results/.gitkeep`, and `.gitignore` for `__pycache__`, `.pytest_cache`, `*.pyc`
+### What landed
+- `v2/` laid out per `docs/ARCHITECTURE.md`, every module importable
+- **`v2/core/config.py` fully implemented** — `GameConfig` with validation,
+  plus `STANDARD` (8x8, K=5, P=10, S=3, 31% occupancy) and `QUICK` (6x6, K=4,
+  P=6, S=1, 33% occupancy) as the two supported configs
+- Every other dataclass real, with real fields: `GameState`, `Zobrist`, `Move`,
+  `MoveKind`, `UndoRecord`, `Patterns`, `GameRecord`, `Budget`, `Agent`
+- Every function signed and documented with its body `raise NotImplementedError`
+  and a `TODO(#NN)` naming the issue that fills it in
+- `GameState.__str__`, `check_invariants`, `pieces_on_board`, `own_cells`,
+  `empties`, and the `idx`/`rc`/`opponent` helpers implemented
+- `elo.wilson_ci` implemented — use it for every confidence interval
+- `v2/tests/conftest.py` with `parse_board` / `state_from_str`, so test
+  positions are written as ASCII art. Every test in the repo should use it
+- `v2/tests/test_smoke.py` asserting every frozen name and signature, so a
+  rename breaks CI immediately instead of breaking four people on day three
+- `requirements.txt`, `pytest.ini`, `.github/workflows/test.yml`, `results/`
+- `docs/CONVENTIONS.md` — the conventions and the list of mistakes that silently produce
+  wrong numbers
+
+17 tests pass.
 
 ### Done when
-- [ ] `python -c "import v2.core.moves, v2.agents.base, v2.web.app"` works
-- [ ] `pytest` runs green on an empty suite, CI green on main
-- [ ] Every name in the frozen-interfaces section of ARCHITECTURE.md exists
-- [ ] Posted in the group chat that main is ready to build on
+- [ ] `pytest` green locally for everyone
+- [ ] CI green on main
+- [ ] Everyone has read `docs/CONVENTIONS.md`
+- [ ] Close this issue
+
+The hour this was going to cost goes to #19 instead.

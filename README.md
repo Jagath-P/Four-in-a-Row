@@ -13,3 +13,8 @@ The original Connect 4 version (minimax with alpha-beta) is in [`v1/`](v1/) and 
 - [docs/issues/](docs/issues/) — the 24 work items, created on GitHub by `scripts/create_issues.sh`
 
 Work in progress.
+
+## Working on this repo
+
+Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md), then the issue you have been assigned in
+[`docs/issues/`](docs/issues/). Run `pytest` before you push.
