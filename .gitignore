@@ -223,3 +223,6 @@ __marimo__/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# local venv
+.venv/
