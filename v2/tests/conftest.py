@@ -57,6 +57,9 @@ def state_from_str(s: str, *, to_move: int = P1, phase: Phase = Phase.MOVEMENT,
     )
 
 
+board_from_str = state_from_str
+
+
 @pytest.fixture
 def standard() -> GameConfig:
     return STANDARD
@@ -65,6 +68,21 @@ def standard() -> GameConfig:
 @pytest.fixture
 def quick() -> GameConfig:
     return QUICK
+
+
+@pytest.fixture
+def cfg_6x6k4() -> GameConfig:
+    return QUICK
+
+
+@pytest.fixture
+def cfg_8x8k5() -> GameConfig:
+    return STANDARD
+
+
+@pytest.fixture
+def cfg_10x10k6() -> GameConfig:
+    return PRESETS["large"]
 
 
 @pytest.fixture(params=sorted(PRESETS))
