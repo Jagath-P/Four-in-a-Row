@@ -67,6 +67,17 @@ class Zobrist:
         self.turns_used = [[r() for _ in range(config.M + 1)] for _ in range(3)]
 
 
+_ZOBRIST: dict[GameConfig, Zobrist] = {}
+
+
+def zobrist_for(config: GameConfig) -> Zobrist:
+    """One table per config; the fixed seed makes every instance identical anyway."""
+    z = _ZOBRIST.get(config)
+    if z is None:
+        z = _ZOBRIST[config] = Zobrist(config)
+    return z
+
+
 @dataclass
 class GameState:
     config: GameConfig
@@ -85,12 +96,22 @@ class GameState:
 
     @staticmethod
     def new(config: GameConfig) -> "GameState":
-        """Fresh state at the start of phase 1. TODO(#3)."""
-        raise NotImplementedError
+        """Fresh state at the start of phase 1. Every opening starts with P1."""
+        st = GameState(
+            config=config, board=[EMPTY] * config.cells, to_move=P1,
+            phase=Phase.PLACEMENT, reserves=[0, 0, 0], scores=[0, 0, 0],
+            turns_used=[0, 0, 0], placements_made=0, zobrist_key=0,
+            zobrist=zobrist_for(config))
+        st.zobrist_key = st.recompute_key()
+        return st
 
     def copy(self) -> "GameState":
-        """Deep copy of the mutable parts; config and zobrist are shared. TODO(#3)."""
-        raise NotImplementedError
+        """Deep copy of the mutable parts; config and zobrist are shared."""
+        return GameState(
+            config=self.config, board=self.board[:], to_move=self.to_move,
+            phase=self.phase, reserves=self.reserves[:], scores=self.scores[:],
+            turns_used=self.turns_used[:], placements_made=self.placements_made,
+            zobrist_key=self.zobrist_key, winner=self.winner, zobrist=self.zobrist)
 
     # ---- queries ----------------------------------------------------------
 
@@ -104,8 +125,19 @@ class GameState:
         return [i for i, v in enumerate(self.board) if v == player]
 
     def recompute_key(self) -> int:
-        """Hash from scratch. Only for tests - apply/undo maintain it. TODO(#3)."""
-        raise NotImplementedError
+        """Hash from scratch. Only for tests - apply/undo maintain it."""
+        if self.zobrist is None:
+            self.zobrist = zobrist_for(self.config)
+        z = self.zobrist
+        k = z.to_move[self.to_move] ^ z.phase[self.phase]
+        for i, v in enumerate(self.board):
+            if v:
+                k ^= z.cell[i][v]
+        for p in (P1, P2):
+            k ^= z.reserves[p][self.reserves[p]]
+            k ^= z.scores[p][self.scores[p]]
+            k ^= z.turns_used[p][self.turns_used[p]]
+        return k
 
     def check_invariants(self) -> None:
         """Raise if anything is inconsistent. Called from the fuzz tests (#5)."""

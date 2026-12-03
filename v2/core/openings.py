@@ -25,7 +25,17 @@ def placement_schedule(config: GameConfig) -> list[int]:
     Derive it, do not hardcode it, and assert `schedule.count(1) == P` and
     `schedule.count(2) == P` for every even P from K+2 to 12.
     """
-    raise NotImplementedError
+    P = config.P
+    if config.opening is not Opening.ONE_TWO_TWO:
+        return [P1, P2] * P
+    left = {P1: P - 1, P2: P}
+    sched, cur = [P1], P2
+    while left[P1] or left[P2]:
+        n = min(2, left[cur])
+        sched += [cur] * n
+        left[cur] -= n
+        cur = 3 - cur
+    return sched
 
 
 def phase2_first_player(config: GameConfig, schedule: list[int]) -> int:
