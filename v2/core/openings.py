@@ -1,4 +1,4 @@
-"""Phase-1 turn order. TODO(#4).
+"""Phase-1 turn order.
 
 A schedule is a flat list of player ids, one entry per piece placed, length
 2*P. Expressing it this way makes 1-2-2 a pure function that is trivial to
@@ -11,7 +11,7 @@ from v2.core.state import P1, P2
 
 
 def placement_schedule(config: GameConfig) -> list[int]:
-    """Who places each of the 2*P pieces, in order. TODO(#4).
+    """Who places each of the 2*P pieces, in order.
 
     ALTERNATE:    1,2,1,2,1,2,...
     ONE_TWO_TWO:  P1 places 1, then players alternate placing 2, and a player
@@ -39,7 +39,7 @@ def placement_schedule(config: GameConfig) -> list[int]:
 
 
 def phase2_first_player(config: GameConfig, schedule: list[int]) -> int:
-    """Who takes the first turn of phase 2. TODO(#4)."""
+    """Who takes the first turn of phase 2."""
     if config.phase2_first is Phase2First.P1:
         return P1
     if config.phase2_first is Phase2First.P2:
