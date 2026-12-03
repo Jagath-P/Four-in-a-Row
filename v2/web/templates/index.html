@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" data-phase="placement">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect-K</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <h1>Connect&#8209;K</h1>
+  </div>
+  <p class="config" id="config-summary"></p>
+  <div class="bar-actions">
+    <button class="btn ghost" id="btn-hint" title="Show what the engine thinks">Analysis</button>
+    <button class="btn ghost" id="btn-undo" disabled>Undo</button>
+    <button class="btn" id="btn-new">New game</button>
+  </div>
+</header>
+
+<main class="stage">
+
+  <aside class="panel" id="panel-1" data-player="1">
+    <div class="who"><span class="dot"></span><span class="label">Player 1</span></div>
+    <p class="agent" id="agent-1">Human</p>
+    <div class="readout">
+      <div class="stat"><span class="num" id="score-1">0</span><span class="cap">points</span></div>
+      <div class="stat"><span class="num" id="turns-1">—</span><span class="cap">turns left</span></div>
+    </div>
+    <div class="tray" id="tray-1" aria-label="Player 1 reserve">
+      <span class="tray-cap">Reserve</span>
+      <div class="tray-pieces" id="tray-pieces-1"></div>
+    </div>
+  </aside>
+
+  <section class="board-wrap">
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="board-frame">
+      <div class="board" id="board"></div>
+      <div class="banner" id="banner" hidden>
+        <p class="banner-title" id="banner-title"></p>
+        <p class="banner-sub" id="banner-sub"></p>
+        <button class="btn" id="banner-btn">New game</button>
+      </div>
+    </div>
+    <p class="hint-line" id="hint-line"></p>
+  </section>
+
+  <aside class="panel" id="panel-2" data-player="2">
+    <div class="who"><span class="dot"></span><span class="label">Player 2</span></div>
+    <p class="agent" id="agent-2">Human</p>
+    <div class="readout">
+      <div class="stat"><span class="num" id="score-2">0</span><span class="cap">points</span></div>
+      <div class="stat"><span class="num" id="turns-2">—</span><span class="cap">turns left</span></div>
+    </div>
+    <div class="tray" id="tray-2" aria-label="Player 2 reserve">
+      <span class="tray-cap">Reserve</span>
+      <div class="tray-pieces" id="tray-pieces-2"></div>
+    </div>
+  </aside>
+
+</main>
+
+<dialog class="sheet" id="new-game">
+  <form method="dialog" id="new-game-form">
+    <h2>New game</h2>
+
+    <fieldset class="presets">
+      <legend>Preset</legend>
+      <div class="chips" id="preset-chips"></div>
+    </fieldset>
+
+    <div class="grid-2">
+      <label>Board size <span class="v" id="v-N">8</span>
+        <input type="range" name="N" id="f-N" min="6" max="10" step="1" value="8"></label>
+      <label>Line length <span class="v" id="v-K">5</span>
+        <input type="range" name="K" id="f-K" min="4" max="6" step="1" value="5"></label>
+      <label>Pieces each <span class="v" id="v-P">10</span>
+        <input type="range" name="P" id="f-P" min="6" max="12" step="2" value="10"></label>
+      <label>Points to win <span class="v" id="v-S">3</span>
+        <input type="range" name="S" id="f-S" min="1" max="5" step="1" value="3"></label>
+    </div>
+
+    <div class="grid-2">
+      <label>Opening
+        <select name="opening" id="f-opening">
+          <option value="1-2-2">1-2-2 (balanced)</option>
+          <option value="alternate">Alternate</option>
+          <option value="pie">Pie rule</option>
+        </select></label>
+      <label>Movement
+        <select name="move_type" id="f-move">
+          <option value="teleport">Teleport (any empty cell)</option>
+          <option value="one_step">One step (king move)</option>
+        </select></label>
+      <label>Drops
+        <select name="drop_rule" id="f-drop">
+          <option value="adjacent">Next to your own piece</option>
+          <option value="anywhere">Anywhere</option>
+        </select></label>
+      <label>Opponent
+        <select name="opponent" id="f-opponent">
+          <option value="">Human vs human</option>
+          <option value="random">Random</option>
+          <option value="greedy">Greedy</option>
+          <option value="minimax:2">Minimax, depth 2</option>
+          <option value="alphabeta:2">Alpha-beta, depth 2</option>
+          <option value="alphabeta:3" selected>Alpha-beta, depth 3</option>
+          <option value="alphabeta:4">Alpha-beta, depth 4</option>
+        </select></label>
+    </div>
+
+    <label class="side">Play as
+      <span class="chips tight" id="side-chips">
+        <button type="button" class="chip" data-side="1" aria-pressed="true">Player 1</button>
+        <button type="button" class="chip" data-side="2" aria-pressed="false">Player 2</button>
+      </span>
+    </label>
+
+    <p class="note" id="config-note"></p>
+
+    <menu>
+      <button class="btn ghost" value="cancel" type="submit">Cancel</button>
+      <button class="btn" id="start" value="start" type="submit">Start</button>
+    </menu>
+  </form>
+</dialog>
+
+<script src="/static/js/app.js" type="module"></script>
+</body>
+</html>
