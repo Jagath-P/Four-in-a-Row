@@ -1,0 +1,17 @@
+{
+  "window": 1.0,
+  "window_f": [
+    0,
+    1,
+    10,
+    50,
+    200,
+    1000
+  ],
+  "double_threat": 300.0,
+  "reachability": 1.0,
+  "mobility": 2.0,
+  "reserve": 15.0,
+  "score": 10000.0,
+  "block": 0.5
+}
