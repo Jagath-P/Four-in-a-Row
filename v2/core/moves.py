@@ -85,6 +85,23 @@ def schedule_for(config: GameConfig) -> tuple[list[int], int]:
 
 
 PASS_MOVE = Move(MoveKind.PASS)
+_TABLES: dict[GameConfig, tuple] = {}
+
+
+def _move_tables(config: GameConfig) -> tuple:
+    """Prebuilt Move objects: (place[t], drop[t], move[f][t]).
+
+    Move is immutable, so the same instance can be handed out every time.
+    Building ~440 fresh dataclasses per node was most of the search's cost.
+    """
+    t = _TABLES.get(config)
+    if t is None:
+        n = config.cells
+        t = _TABLES[config] = (
+            tuple(Move(MoveKind.PLACE, -1, i) for i in range(n)),
+            tuple(Move(MoveKind.DROP, -1, i) for i in range(n)),
+            tuple(tuple(Move(MoveKind.MOVE, f, i) for i in range(n)) for f in range(n)))
+    return t
 
 
 def legal_moves(state: GameState) -> list[Move]:
@@ -105,31 +122,32 @@ def legal_moves(state: GameState) -> list[Move]:
     """
     if state.winner is not None:
         return [PASS_MOVE]
-    board, me = state.board, state.to_move
+    board, me, cfg = state.board, state.to_move, state.config
+    place, drop, move = _move_tables(cfg)
     if state.phase is Phase.PLACEMENT:
-        out = [Move(MoveKind.PLACE, -1, i) for i, v in enumerate(board)
+        out = [place[i] for i, v in enumerate(board)
                if v == EMPTY and not would_complete_line(state, me, i)]
         return out or [PASS_MOVE]
 
-    cfg = state.config
     empties = [i for i, v in enumerate(board) if v == EMPTY]
     mine = [i for i, v in enumerate(board) if v == me]
     out: list[Move] = []
-    MOVE = MoveKind.MOVE
     if cfg.move_type is MoveType.TELEPORT:
         for f in mine:
-            out.extend(Move(MOVE, f, t) for t in empties)
+            row = move[f]
+            out += [row[t] for t in empties]
     else:
         nb = neighbours_for(cfg)
         for f in mine:
-            out.extend(Move(MOVE, f, t) for t in nb[f] if board[t] == EMPTY)
+            row = move[f]
+            out += [row[t] for t in nb[f] if board[t] == EMPTY]
     if state.reserves[me] > 0:
         if cfg.drop_rule is DropRule.ANYWHERE or not mine:
             targets = empties
         else:
             nb = neighbours_for(cfg)
             targets = [t for t in empties if any(board[j] == me for j in nb[t])]
-        out.extend(Move(MoveKind.DROP, -1, t) for t in targets)
+        out += [drop[t] for t in targets]
     return out or [PASS_MOVE]
 
 
