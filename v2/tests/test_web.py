@@ -165,3 +165,58 @@ def test_no_game_logic_in_the_web_layer():
     src = pathlib.Path("v2/web/app.py").read_text()
     for banned in ("def find_runs", "def legal_moves", "K - 1", "in_bounds("):
         assert banned not in src, f"{banned!r} suggests rules leaked into the web layer"
+
+
+def test_ui_contract_blocked_cells_and_drops_actually_occur(client):
+    """The UI teaches two rules purely through highlighting, so both have to
+    show up in the legal-move list or the teaching never fires:
+
+    1. during placement, some empty cells are illegal (they would complete a
+       line) - the UI hatches those and explains why on hover
+    2. in movement, once a player has reserve pieces, `drop` moves appear -
+       the highlight is the whole explanation of the adjacency rule
+    """
+    g = client.post("/api/game", json={"preset": "small", "opponent": "greedy",
+                                       "ai_side": 2}).get_json()
+    gid = g["game_id"]
+    saw_blocked = saw_drop = False
+    for _ in range(300):
+        s = client.get(f"/api/game/{gid}").get_json()
+        st, legal = s["state"], s["legal_moves"]
+        if st["game_over"]:
+            break
+        if st["phase"] == "placement":
+            empty = {i for i, v in enumerate(st["board"]) if v == 0}
+            placeable = {m["to"] for m in legal if m["kind"] == "place"}
+            if empty - placeable:
+                saw_blocked = True
+        if any(m["kind"] == "drop" for m in legal):
+            saw_drop = True
+        r = (client.post(f"/api/game/{gid}/ai", json={"time_s": 0.2})
+             if st["to_move"] == 2
+             else client.post(f"/api/game/{gid}/move", json=legal[0]))
+        assert r.status_code == 200
+    assert saw_blocked, "no illegal placement cell ever appeared"
+    assert saw_drop, "no drop move ever became available"
+
+
+def test_every_legal_move_kind_is_one_the_client_renders(client):
+    """If the engine ever returns a kind the client does not know, the board
+    silently stops responding. Pin the vocabulary."""
+    import pathlib
+    js = pathlib.Path("v2/web/static/js/app.js").read_text()
+    g = client.post("/api/game", json={"preset": "small", "opponent": "greedy",
+                                       "ai_side": 2}).get_json()
+    gid, kinds = g["game_id"], set()
+    for _ in range(300):
+        s = client.get(f"/api/game/{gid}").get_json()
+        if s["state"]["game_over"]:
+            break
+        kinds |= {m["kind"] for m in s["legal_moves"]}
+        r = (client.post(f"/api/game/{gid}/ai", json={"time_s": 0.2})
+             if s["state"]["to_move"] == 2
+             else client.post(f"/api/game/{gid}/move", json=s["legal_moves"][0]))
+        assert r.status_code == 200
+    assert kinds <= {"place", "move", "drop", "pass"}
+    for k in kinds:
+        assert f'"{k}"' in js, f"client has no branch for move kind {k!r}"
