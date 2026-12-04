@@ -11,6 +11,8 @@ rules.
 """
 from __future__ import annotations
 
+import csv
+import os
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -19,8 +21,8 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from v2.agents.base import Budget, parse_spec
 from v2.agents.evaluate import evaluate, evaluate_cells
-from v2.core.config import PRESETS, STANDARD, GameConfig
-from v2.core.lines import find_runs
+from v2.core.config import PRESETS, STANDARD, GameConfig, Opening
+from v2.core.lines import find_runs, would_complete_line
 from v2.core.moves import (Move, MoveKind, UndoRecord, apply, legal_moves,
                            undo)
 from v2.core.state import EMPTY, P1, P2, GameState, Phase
@@ -37,6 +39,7 @@ class Session:
     specs: dict[int, str] = field(default_factory=dict)
     history: list[UndoRecord] = field(default_factory=list)
     moves: list[dict] = field(default_factory=list)
+    pie_swapped: bool = False
     created: float = field(default_factory=time.time)
     touched: float = field(default_factory=time.time)
 
@@ -85,6 +88,7 @@ def session_json(sess: Session, events: list[dict] | None = None,
         "ai_sides": sorted(sess.specs),
         "ai_specs": {str(k): v for k, v in sess.specs.items()},
         "can_undo": bool(sess.history),
+        "can_swap": can_swap(sess),
     }
     if events is not None:
         out["events"] = events
@@ -166,6 +170,61 @@ def _config_from(payload: dict) -> GameConfig:
         raise ValueError(f"unknown config field(s): {', '.join(sorted(unknown))}")
     base.update(cfg)
     return GameConfig.from_dict(base)       # validates, raises ValueError
+
+
+#: Offered in the new-game screen, weakest first. Depths are the ones Table A
+#: rates, so the picker's labels and the ladder cannot drift apart.
+AGENT_SPECS = ["random", "greedy", "minimax:2", "alphabeta:2",
+               "alphabeta:3", "alphabeta:4"]
+
+AGENT_LABELS = {
+    "random": "Random", "greedy": "Greedy",
+    "minimax:2": "Minimax, depth 2", "alphabeta:2": "Alpha-beta, depth 2",
+    "alphabeta:3": "Alpha-beta, depth 3", "alphabeta:4": "Alpha-beta, depth 4",
+}
+
+TABLE_A = os.path.join("results", "table_a.csv")
+
+
+def _agent_ratings() -> list[dict]:
+    """Agent specs with their Table A Elo, when Table A has been generated."""
+    elo: dict[str, str] = {}
+    try:
+        with open(TABLE_A, newline="") as fh:
+            for row in csv.DictReader(fh):
+                elo[row["agent"].strip("` ")] = row.get("elo", "").strip()
+    except (OSError, KeyError):
+        pass        # no ladder yet; the picker simply shows no rating
+    return [{"spec": spec, "label": AGENT_LABELS.get(spec, spec),
+             "elo": elo.get(spec)} for spec in AGENT_SPECS]
+
+
+def _threats(s: GameState) -> dict[str, list[int]]:
+    """Cells where a player is one piece short of a line, for the overlay.
+
+    Asked of the engine rather than worked out here: `would_complete_line` is
+    the same call move generation uses to decide a placement is illegal, so
+    the rings the overlay draws and the cells the board hatches can never
+    disagree. There is no second definition of a threat in this file.
+    """
+    return {str(p): [c for c, v in enumerate(s.board)
+                     if v == EMPTY and would_complete_line(s, p, c)]
+            for p in (P1, P2)}
+
+
+def can_swap(sess: Session) -> bool:
+    """Is the pie-rule choice due right now?
+
+    The condition is the referee's, not a second one: pie opening, still in
+    placement, exactly one piece down, and the choice not already taken. The
+    swap is an exchange of *sides*, which is why `apply()` refuses it - there
+    is nothing to do to the board.
+    """
+    s = sess.state
+    return (s.config.opening is Opening.PIE
+            and s.phase is Phase.PLACEMENT
+            and s.placements_made == 1
+            and not sess.pie_swapped)
 
 
 def _get(game_id: str) -> Session:
@@ -297,6 +356,74 @@ def create_app() -> Flask:
             "plies": len(sess.moves),
         })
 
+    @app.post("/api/game/<game_id>/swap")
+    def swap_sides(game_id):
+        """The pie rule: player 2 takes player 1's side.
+
+        Sides change hands, the board does not - exactly what the referee
+        does, which is swap the agents rather than touch any pieces. The move
+        is recorded so the game record still replays.
+        """
+        sess = _get(game_id)
+        if not can_swap(sess):
+            raise ValueError("the pie-rule choice is not available now")
+        sess.agents = {3 - side: a for side, a in sess.agents.items()}
+        sess.specs = {3 - side: s for side, s in sess.specs.items()}
+        sess.pie_swapped = True
+        sess.moves.append(Move(MoveKind.SWAP).to_dict())
+        return jsonify(session_json(sess, events=[{"type": "swapped"}]))
+
+    @app.get("/api/game/<game_id>/replay")
+    def replay_game(game_id):
+        """Every position the game passed through, as frames.
+
+        The results screen steps through these. Replaying here rather than in
+        the client is the same rule as everywhere else: the client renders
+        what it is given, and a second implementation of `apply` in JavaScript
+        would eventually disagree with this one.
+        """
+        sess = _get(game_id)
+        s = GameState.new(sess.state.config)
+        frames = [{"ply": 0, "move": None, "mover": None,
+                   "state": state_json(s), "events": []}]
+        score_events = []
+        for raw in sess.moves:
+            move = Move.from_dict(raw)
+            if move.kind is MoveKind.SWAP:
+                # sides change hands, the board does not
+                frames.append({"ply": len(frames), "move": raw,
+                               "mover": None, "state": state_json(s),
+                               "events": [{"type": "swapped"}]})
+                continue
+            before = s.copy()
+            rec = apply(s, move)
+            frames.append({"ply": len(frames), "move": raw,
+                           "mover": rec.player, "state": state_json(s),
+                           "events": events_for(before, rec, s)})
+            if rec.points:
+                score_events.append({"ply": len(frames) - 1,
+                                     "player": rec.player,
+                                     "points": rec.points,
+                                     "total": s.scores[rec.player]})
+        return jsonify({
+            "config": sess.state.config.to_dict(),
+            "agent_specs": {str(k): v for k, v in sess.specs.items()},
+            "frames": frames,
+            "score_events": score_events,
+            "winner": s.winner,
+            "plies": len(sess.moves),
+        })
+
+    @app.get("/api/agents")
+    def agents():
+        """The agent specs the new-game screen offers, with their measured Elo.
+
+        Ratings come from Table A (`results/table_a.csv`) when it is there, so
+        the difficulty picker is backed by measured strength rather than a
+        guess. Missing file is not an error - the picker just shows no rating.
+        """
+        return jsonify({"agents": _agent_ratings()})
+
     @app.get("/api/game/<game_id>/hint")
     def hint(game_id):
         sess = _get(game_id)
@@ -318,6 +445,7 @@ def create_app() -> Flask:
             "top_moves": [{"move": m.to_dict(), "value": round(v, 2)}
                           for v, m in scored[:3]],
             "eval_by_cell": {str(c): round(v, 2) for c, v in cells.items()},
+            "threats": _threats(s),
         })
 
     return app

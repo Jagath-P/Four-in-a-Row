@@ -47,6 +47,18 @@
       </div>
     </div>
     <p class="hint-line" id="hint-line"></p>
+
+    <div class="replay-bar" id="replay-bar" hidden>
+      <button class="btn ghost icon" id="rp-first" title="First position">&#124;&#9664;</button>
+      <button class="btn ghost icon" id="rp-prev" title="Step back">&#9664;</button>
+      <button class="btn icon" id="rp-play" title="Play">&#9654;</button>
+      <button class="btn ghost icon" id="rp-next" title="Step forward">&#9654;&#124;</button>
+      <button class="btn ghost icon" id="rp-last" title="Last position">&#9654;&#124;&#124;</button>
+      <input type="range" id="rp-scrub" min="0" max="0" value="0"
+             aria-label="Replay position">
+      <span class="rp-count" id="rp-count">0 / 0</span>
+      <button class="btn ghost" id="rp-exit">Exit replay</button>
+    </div>
   </section>
 
   <aside class="panel" id="panel-2" data-player="2">
@@ -60,6 +72,23 @@
       <span class="tray-cap">Reserve</span>
       <div class="tray-pieces" id="tray-pieces-2"></div>
     </div>
+  </aside>
+
+  <aside class="search-panel" id="search-panel" hidden>
+    <h3 class="sub">Search</h3>
+    <dl class="kv">
+      <dt>agent</dt><dd id="sp-spec">—</dd>
+      <dt>depth reached</dt><dd id="sp-depth">—</dd>
+      <dt>nodes</dt><dd id="sp-nodes">—</dd>
+      <dt>nodes/sec</dt><dd id="sp-nps">—</dd>
+      <dt>TT hit rate</dt><dd id="sp-tt">—</dd>
+      <dt>time</dt><dd id="sp-time">—</dd>
+    </dl>
+    <h3 class="sub">Evaluation</h3>
+    <div class="evalbar" id="sp-evalbar"><span id="sp-evalfill"></span></div>
+    <p class="note" id="sp-eval">—</p>
+    <h3 class="sub">Top moves</h3>
+    <ol class="candidates" id="sp-top"></ol>
   </aside>
 
 </main>
@@ -85,6 +114,8 @@
     </div>
 
     <div class="grid-2">
+      <label>Turn cap <span class="v" id="v-M">50</span>
+        <input type="range" name="M" id="f-M" min="10" max="150" step="10" value="50"></label>
       <label>Opening
         <select name="opening" id="f-opening">
           <option value="1-2-2">1-2-2 (balanced)</option>
@@ -101,16 +132,19 @@
           <option value="adjacent">Next to your own piece</option>
           <option value="anywhere">Anywhere</option>
         </select></label>
-      <label>Opponent
-        <select name="opponent" id="f-opponent">
-          <option value="">Human vs human</option>
-          <option value="random">Random</option>
-          <option value="greedy">Greedy</option>
-          <option value="minimax:2">Minimax, depth 2</option>
-          <option value="alphabeta:2">Alpha-beta, depth 2</option>
-          <option value="alphabeta:3" selected>Alpha-beta, depth 3</option>
-          <option value="alphabeta:4">Alpha-beta, depth 4</option>
+      <label>Phase-2 first
+        <select name="phase2_first" id="f-phase2">
+          <option value="not-last">Whoever did not place last</option>
+          <option value="p1">Player 1</option>
+          <option value="p2">Player 2</option>
         </select></label>
+      <label>Opponent
+        <select name="opponent" id="f-opponent"></select></label>
+    </div>
+
+    <div class="preview-row">
+      <div class="preview" id="board-preview" aria-hidden="true"></div>
+      <p class="note" id="config-note"></p>
     </div>
 
     <label class="side">Play as
@@ -120,13 +154,55 @@
       </span>
     </label>
 
-    <p class="note" id="config-note"></p>
-
     <menu>
       <button class="btn ghost" value="cancel" type="submit">Cancel</button>
       <button class="btn" id="start" value="start" type="submit">Start</button>
     </menu>
   </form>
+</dialog>
+
+<dialog class="sheet" id="pie-sheet">
+  <form method="dialog">
+    <h2>Pie rule</h2>
+    <p class="note">Player 1 has placed the first piece. Player 2 chooses:
+      keep this side, or swap and play as Player 1.</p>
+    <menu>
+      <button class="btn ghost" value="keep" type="submit">Keep my side</button>
+      <button class="btn" value="swap" type="submit">Swap sides</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog class="sheet wide" id="result-sheet">
+  <div class="result">
+    <header class="result-head">
+      <h2 id="r-title">Result</h2>
+      <p class="note" id="r-sub"></p>
+    </header>
+
+    <div class="result-stats">
+      <div class="stat"><span class="num" id="r-score-1">0</span><span class="cap">P1 points</span></div>
+      <div class="stat"><span class="num" id="r-score-2">0</span><span class="cap">P2 points</span></div>
+      <div class="stat"><span class="num" id="r-plies">0</span><span class="cap">plies</span></div>
+      <div class="stat"><span class="num" id="r-points">0</span><span class="cap">lines cleared</span></div>
+    </div>
+
+    <section>
+      <h3 class="sub">Score timeline</h3>
+      <div class="timeline" id="r-timeline"></div>
+    </section>
+
+    <section>
+      <h3 class="sub">Moves</h3>
+      <ol class="movelist" id="r-moves"></ol>
+    </section>
+
+    <menu>
+      <button class="btn ghost" id="r-download">Download record</button>
+      <button class="btn ghost" id="r-replay">Replay</button>
+      <button class="btn" id="r-new">New game</button>
+    </menu>
+  </div>
 </dialog>
 
 <script src="/static/js/app.js" type="module"></script>

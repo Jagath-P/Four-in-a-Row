@@ -448,16 +448,227 @@ select {
   margin: 0; padding: 0;
 }
 
+/* ------------------------------------------------- new game: preview */
+
+.preview-row { display: flex; align-items: center; gap: var(--s4); }
+
+/* the live board-size preview: N and K are abstract until you see the grid */
+.preview {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 8), 1fr);
+  gap: 1px;
+  width: 88px; height: 88px;
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--bg);
+}
+.preview i { background: var(--cell); border-radius: 1px; }
+
+/* -------------------------------------------------------- replay bar */
+
+.replay-bar {
+  display: flex; align-items: center; gap: var(--s2);
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+}
+.replay-bar[hidden] { display: none; }
+.replay-bar input[type="range"] { flex: 1; min-width: 80px; }
+.btn.icon { padding: 5px 9px; font-size: 12px; line-height: 1; }
+.rp-count {
+  font-size: 12px; color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 68px; text-align: right;
+}
+
+/* ----------------------------------------------------- results screen */
+
+.sheet.wide { width: min(94vw, 680px); }
+.result {
+  padding: var(--s5);
+  display: flex; flex-direction: column; gap: var(--s4);
+}
+.result-head h2 { font-size: 22px; }
+.result h3.sub {
+  margin: 0 0 var(--s2);
+  font-size: 10.5px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .07em;
+  color: var(--ink-faint);
+}
+.result-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+/* score timeline: one pip per cleared line, placed by ply */
+.timeline .track {
+  position: relative;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--cell);
+}
+.timeline .pip {
+  position: absolute; top: 50%;
+  width: 13px; height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--pc, var(--ink-dim));
+  cursor: pointer;
+  transition: transform .15s var(--ease);
+}
+.timeline .pip[data-p="1"] { --pc: var(--p1); }
+.timeline .pip[data-p="2"] { --pc: var(--p2); }
+.timeline .pip:hover { transform: scale(1.45); }
+.timeline .note { margin-top: var(--s2); }
+
+.movelist {
+  display: flex; flex-wrap: wrap; gap: var(--s1);
+  margin: 0; padding: 0;
+  max-height: 150px; overflow-y: auto;
+  list-style: none;
+  counter-reset: mv;
+}
+.movelist li { counter-increment: mv; }
+.movelist .mv {
+  font: inherit; font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.movelist .mv::before { content: counter(mv) ". "; color: var(--ink-faint); }
+.movelist .mv:hover { color: var(--ink); border-color: var(--ink-faint); }
+.movelist li[data-p="1"] .mv { border-left: 2px solid var(--p1); }
+.movelist li[data-p="2"] .mv { border-left: 2px solid var(--p2); }
+
+/* ------------------------------------------------- analysis overlay (#22) */
+
+/* the panel is a fourth column, and only exists while the overlay is open,
+   so turning the overlay off leaves the board exactly where it was */
+html[data-analysis="true"] .stage {
+  grid-template-columns:
+    minmax(130px, 180px) minmax(0, 1fr) minmax(130px, 180px) minmax(170px, 215px);
+}
+
+.search-panel {
+  align-self: stretch;
+  width: 100%;
+  display: flex; flex-direction: column; gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+  overflow-y: auto;
+}
+.search-panel[hidden] { display: none; }
+.search-panel h3.sub {
+  margin: 0;
+  font-size: 10.5px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .07em;
+  color: var(--ink-faint);
+}
+
+.kv { display: grid; grid-template-columns: auto auto; gap: 2px var(--s2); margin: 0; }
+.kv dt { font-size: 11px; color: var(--ink-faint); }
+.kv dd {
+  margin: 0; text-align: right;
+  font-size: 12px; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* eval as a bar leaning toward whoever is ahead */
+.evalbar {
+  height: 8px; border-radius: 999px;
+  background: var(--p2);
+  overflow: hidden;
+}
+.evalbar span {
+  display: block; height: 100%;
+  background: var(--p1);
+  transition: width .3s var(--ease);
+}
+
+.candidates {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: var(--s1);
+  counter-reset: cand;
+}
+.candidates li {
+  counter-increment: cand;
+  display: flex; justify-content: space-between; gap: var(--s2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.candidates li::before {
+  content: counter(cand);
+  color: var(--ink-faint); font-size: 10px; width: 1em;
+}
+.candidates .cm { color: var(--ink); flex: 1; }
+.candidates .cv { color: var(--ink-dim); }
+.candidates .none { color: var(--ink-faint); }
+.candidates .none::before { content: ""; }
+
+/* candidate-move arrows, drawn in board coordinates */
+.arrows {
+  position: absolute; inset: 2px;
+  pointer-events: none;
+  overflow: visible;
+}
+.arrows .cand line {
+  stroke: var(--ink); stroke-width: .055;
+  stroke-linecap: round; opacity: .75;
+}
+.arrows .cand circle {
+  fill: none; stroke: var(--ink); stroke-width: .055; opacity: .8;
+}
+.arrows .cand text {
+  fill: var(--ink); font-size: .3px; font-weight: 700;
+  text-anchor: middle; font-family: var(--font);
+}
+.arrows .cand[data-rank="1"] line,
+.arrows .cand[data-rank="1"] circle { opacity: .45; }
+.arrows .cand[data-rank="2"] line,
+.arrows .cand[data-rank="2"] circle { opacity: .3; }
+.arrows .cand[data-rank="1"] text { opacity: .6; }
+.arrows .cand[data-rank="2"] text { opacity: .45; }
+
+/* threat markers: a ring in the colour of whoever is one piece away */
+.cell[data-threat] { position: relative; }
+.cell[data-threat]::before {
+  content: "";
+  position: absolute; inset: 14%;
+  border: 2px dashed var(--tc, var(--ink-faint));
+  border-radius: 50%;
+  opacity: .8;
+  pointer-events: none;
+}
+.cell[data-threat="1"] { --tc: var(--p1); }
+.cell[data-threat="2"] { --tc: var(--p2); }
+.cell[data-threat="both"] { --tc: var(--ok); }
+
 /* ---------------------------------------------------------------- narrow */
 
 @media (max-width: 860px) {
-  .stage {
+  .stage,
+  html[data-analysis="true"] .stage {
     grid-template-columns: 1fr;
-    grid-template-areas: "board" "p1" "p2";
+    grid-template-areas: "board" "p1" "p2" "analysis";
   }
   .board-wrap { grid-area: board; }
   #panel-1 { grid-area: p1; }
   #panel-2 { grid-area: p2; }
+  #search-panel { grid-area: analysis; }
   .panel { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .board-frame { width: min(100%, 92vw); }
   .bar { flex-wrap: wrap; gap: var(--s3); }
