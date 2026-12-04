@@ -1,20 +1,149 @@
-# Four-in-a-Row v2
+# Connect-K
 
-v2 of our AI course project. Two players place pieces on an open grid, then move them around to make lines of 5. Completed lines get cleared like in Candy Crush and come back as reserve pieces. Full rules are in [RULES.md](RULES.md).
+Two players each place 10 pieces anywhere on an open 8x8 grid — no gravity —
+and then start moving them. Get five of your own in a row and the line clears
+like a Candy Crush match: you score a point and the cleared pieces come back to
+you as reserves, to drop onto the board again later. First to 3 points wins.
 
-The original Connect 4 version (minimax with alpha-beta) is in [`v1/`](v1/) and tagged as [`v1.0`](../../tree/v1.0).
+That loop — **clear a line, get the pieces back, redeploy them** — is the part
+that is ours. It also turns out to be the part that makes the game hard to
+evaluate, because a piece is worth different amounts depending on whether it is
+on the board or in your hand.
+
+<!-- TODO(#23): screenshot goes here. Run `python -m v2.web.app`, start a QUICK
+     game, play into phase 2 so the reserve trays have pieces in them, turn the
+     Analysis toggle on, and save the shot as results/screenshot.png. Then
+     replace this comment with:
+     ![The board, mid-game](results/screenshot.png) -->
+
+## Quickstart
+
+```bash
+pip install -r requirements.txt
+pytest                               # 214 tests
+python -m v2.web.app                 # then open http://localhost:5000
+```
+
+Reproduce any table in the report:
+
+```bash
+python -m v2.experiments.exp_ladder    --config small --games 384   # Table A
+python -m v2.experiments.exp_search    --config small --positions 200  # Table B
+python -m v2.experiments.exp_eval      --config small --games 384   # Table C
+python -m v2.experiments.exp_fairness  --agent greedy --games 384   # Table D
+python -m v2.experiments.exp_snowball  --from-csv results/ladder.csv
+```
+
+Every one of those writes its CSV and figures into [`results/`](results/) and
+re-renders its markdown table from the CSV, so `--from-csv` rebuilds a table
+without replaying the games.
+
+One match between two agents:
+
+```bash
+python -m v2.experiments.arena --a alphabeta:3 --b greedy --games 384 \
+    --config small --out results/x.csv
+```
+
+## Configuration
+
+| Option | Default | Allowed |
+|---|---|---|
+| Board size N | 8 | 6 to 10 |
+| Line length K | 5 | 4 to 6 |
+| Pieces per player P | 10 | even, at least K+2, and 2P <= N^2 |
+| Points to win S | 3 | 1 to 5 |
+| Turn cap M | 50 | at least 1 |
+| Opening | 1-2-2 | 1-2-2, alternate, pie rule |
+| Move type | teleport | teleport, one step (king move) |
+| Drop rule | adjacent | adjacent, anywhere |
+| Phase-2 first player | not-last | p1, p2, not-last |
+
+Two configurations are **supported**; the rest are experimental, implemented
+and swept by the experiments but not what the game ships as.
+
+| | N | K | P | S | M | Use |
+|---|---|---|---|---|---|---|
+| **STANDARD** | 8 | 5 | 10 | 3 | 50 | the game |
+| **QUICK** | 6 | 4 | 6 | 1 | 30 | demo only |
+| SMALL | 6 | 4 | 8 | 2 | 30 | experiments |
+
+**Why 8x8 with 10 pieces each, with teleport moves**, is the shipped default.
+It puts 31% of the board under pieces after placement. [Table
+D](results/table_d.md) measures P1's score as flat in density — every teleport
+cell sits between 46% and 50% — so occupancy turns out not to drive fairness.
+What it drives is whether games finish: at 31% occupancy, teleport draws 0.3%
+of games and hits the turn cap in 0.3%, while one-step movement at the same
+density draws 24.5% and is decided by the turn cap in 29.9%. Teleport is the
+rule under which the game reliably reaches a real conclusion.
+
+QUICK is for the presentation, not for measurement: S=1 means the first line
+wins outright and P1 wins only 12.8% of the time. SMALL is the cheap
+experiment preset — balanced at 50.3% P1, ~22 plies a game, and about 70x
+faster than STANDARD at the same search depth, which is what makes 384 games
+per cell affordable everywhere.
+
+## What the AI does
+
+Six agents, all behind one `Agent` interface (`choose(state, budget) -> Move`):
+
+| Agent | Elo | What it is |
+|---|---:|---|
+| `alphabeta:4` | +1705 | iterative deepening, transposition table, move ordering, candidate filter, beam |
+| `alphabeta:3` | +1614 | the same, three plies |
+| `alphabeta:2` | +1425 | the same, two plies |
+| `minimax:2` | +1422 | plain negamax, no pruning — the ablation baseline |
+| `greedy` | +1288 | one ply, the eval only |
+| `random` | 0 | the anchor |
+
+Elo is from [Table A](results/table_a.md), 5,754 games, 95% bootstrap CIs.
+
+The headline result is the pair in the middle: **`minimax:2` and
+`alphabeta:2` are statistically tied on playing strength** (+1422 vs +1425,
+50.1% head to head) **and 11.6x apart in time** (322 ms/move against 28 ms).
+Alpha-beta does not play better than minimax; it plays the same move sooner,
+and the depth that buys is where the strength comes from.
+
+## Results
+
+| | What it shows | |
+|---|---|---|
+| A | Elo ladder, random → greedy → minimax → alpha-beta, with CIs | [table_a.md](results/table_a.md) |
+| B | What each search feature bought: nodes, time, branching factor | [table_b.md](results/table_b.md) |
+| C | What each eval component bought | [table_c.md](results/table_c.md) |
+| D | Is the game fair: P1 win rate across openings and configs | [table_d.md](results/table_d.md) |
+| | Does scoring first predict winning | [snowball.md](results/snowball.md) |
+
+The write-up is [**docs/REPORT.md**](docs/REPORT.md).
 
 ## Docs
 
-- [RULES.md](RULES.md) — the rules of the game
-- [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) — rule cases still to be decided
+- [RULES.md](RULES.md) — the rules, the supported configs, the known imbalance
+- [docs/REPORT.md](docs/REPORT.md) — the submission write-up
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module layout and the frozen interfaces
-- [docs/PLAN.md](docs/PLAN.md) — milestones, critical path and the four results tables
-- [docs/issues/](docs/issues/) — the 24 work items, created on GitHub by `scripts/create_issues.py`
+- [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) — the five rule cases and how they were decided
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — read this before writing any code here
+- [docs/PLAN.md](docs/PLAN.md) — milestones and the critical path
+- [docs/issues/](docs/issues/) — the 24 work items
 
-Work in progress.
+The original Connect 4 version (minimax with alpha-beta on a 7x6 gravity
+board) is in [`v1/`](v1/), tagged [`v1.0`](../../tree/v1.0). v2 keeps the
+search ideas and throws away the board: no gravity, pieces that move, and a
+scoring loop that returns material to the scorer.
+
+## Who did what
+
+| | Issues | |
+|---|---|---|
+| **Vidit** | #3, #7, #9, #14 | the core engine — state, lines, move generation; the heuristic eval; alpha-beta with iterative deepening, TT, ordering, filter and beam; Table C |
+| **Kamalesh** | #4, #8, #10, #13, #18, #20 | referee, openings and game records; plain minimax; MCTS; Table B; the Flask app and JSON API; board interaction and animations |
+| **Sarthak** | #1, #2, #11, #12, #15, #19 | repo scaffolding and the frozen interfaces; the rule decisions; the arena match runner; Table A and the Elo maths; Table D; the UI design system |
+| **Jagath** | #6, #21, #22, #23 | the Agent interface, Random and Greedy; new game, results and replay screens; the analysis overlay; this README and the report |
+| **Prashant** | #5, #16, #17, #24 | the engine test suite and the invariant fuzz harness; the snowball experiment; game length and turn-cap sanity; the presentation deck |
 
 ## Working on this repo
 
-Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md), then the issue you have been assigned in
-[`docs/issues/`](docs/issues/). Run `pytest` before you push.
+Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — it lists the frozen
+interfaces and the mistakes that produce plausible wrong numbers rather than
+errors. Then read the issue you were assigned in [`docs/issues/`](docs/issues/).
+Run `pytest` before you push.
