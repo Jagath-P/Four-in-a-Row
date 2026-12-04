@@ -84,3 +84,26 @@ def test_positions_round_trip(states, tmp_path):
         assert saved["board"] == list(s.board)
         assert saved["to_move"] == s.to_move
         assert saved["config"]["N"] == s.config.N
+
+
+def test_forced_results_at_different_horizons_agree():
+    """#13: iterative deepening stops as soon as it sees a forced win, so it
+    reports the value from the depth it stopped at while plain minimax reports
+    its full-depth value. Measured, those differ by the mate-distance offset
+    (1000000 against 1000001) on 7 of 200 positions at depth 2, with both
+    searches agreeing the position is won for the same player.
+
+    Demanding exact equality there reported a soundness failure against a
+    search that was behaving correctly - a bug report pointing at the wrong
+    file, which is worse than no check at all.
+    """
+    from v2.agents.alphabeta import WIN
+    from v2.experiments.exp_search import _agrees
+
+    assert _agrees(5.0, 5.0)
+    assert _agrees(WIN, WIN + 1)            # the early-break case
+    assert _agrees(-WIN - 2, -WIN)          # and for a forced loss
+
+    assert not _agrees(5.0, 6.0)            # ordinary disagreement is real
+    assert not _agrees(WIN, -WIN - 1)       # opposite sides never agree
+    assert not _agrees(WIN, 5.0)            # forced vs heuristic never agrees

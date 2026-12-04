@@ -26,7 +26,7 @@ import sys
 import time
 from multiprocessing import Pool
 
-from v2.agents.alphabeta import AlphaBetaAgent
+from v2.agents.alphabeta import WIN, AlphaBetaAgent
 from v2.agents.base import Budget
 from v2.agents.minimax import MinimaxAgent
 from v2.core.config import EXPERIMENT_PRESETS, PRESETS, GameConfig
@@ -88,6 +88,28 @@ def save_positions(states: list[GameState], path: str) -> None:
         json.dump(payload, fh, indent=1)
 
 
+def _agrees(value: float, ref: float) -> bool:
+    """Does a variant's root value match plain minimax's?
+
+    Exact equality, with one exception that is a property of the search rather
+    than a loophole. Iterative deepening stops as soon as a root value reaches
+    +/-WIN, because a forced result cannot be overturned by searching deeper.
+    So on those positions it reports the value from the *shallower* depth at
+    which the win was found, while plain minimax reports its full-depth value -
+    and the two differ by the mate-distance offset (measured: 1000000 against
+    1000001) even though both searches agree the position is a forced win for
+    the same player.
+
+    Requiring exact equality there would report a soundness failure for a
+    search that is behaving correctly, which is worse than useless: it is a
+    bug report pointing at the wrong file. Two forced results for the same
+    side agree.
+    """
+    if value == ref:
+        return True
+    return abs(value) >= WIN and abs(ref) >= WIN and (value > 0) == (ref > 0)
+
+
 def _measure_one(task: tuple[GameState, int]) -> list[dict]:
     """Every variant on one position, at one depth.
 
@@ -115,7 +137,8 @@ def _measure_one(task: tuple[GameState, int]) -> list[dict]:
             value = st["per_depth"][-1]["value"]
             tt_rate = st.get("tt_hit_rate", 0.0)
         out.append({"variant": label, "nodes": nodes, "time_s": time_s,
-                    "agree": int(value == ref_value), "tt_rate": tt_rate})
+                    "agree": int(_agrees(value, ref_value)),
+                    "tt_rate": tt_rate})
     return out
 
 
@@ -183,7 +206,9 @@ def render(rows: list[dict], depths: list[int]) -> str:
                 "agree": (f"{r['agree_pct']:.0f}%"
                           + ("" if r["sound"] else "  *unsound*")),
             })
-        out.append(f"### Depth {d}\n\n" + markdown_table(
+        n_pos = sub[0].get("positions", "?")
+        out.append(f"### Depth {d}\n\n_{n_pos} positions._\n\n"
+                   + markdown_table(
             shown, ["variant", "nodes", "speedup", "ms", "b_eff", "tt",
                     "agree"],
             ["Variant", "nodes/move", "vs plain", "ms/move",
@@ -223,6 +248,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--config", default="small", choices=sorted(PRESETS))
     ap.add_argument("--positions", type=int, default=200)
     ap.add_argument("--depths", default="1,2,3")
+    ap.add_argument("--deep-from", type=int, default=4,
+                    help="depths at or above this use only --deep-positions")
+    ap.add_argument("--deep-positions", type=int, default=20,
+                    help="position count for the deep depths. Plain minimax "
+                         "is unpruned, and phase 2 branches about 160 wide, "
+                         "so depth 4 is ~160^4 nodes a position - affordable "
+                         "on a documented subset and on nothing larger")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=0,
                     help="positions are independent; default is every core")
@@ -243,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
                      "b_eff": float(r["b_eff"]),
                      "agree_pct": float(r["agree_pct"]),
                      "tt_hit_pct": float(r.get("tt_hit_pct") or 0.0),
+                     "positions": int(r.get("positions") or 0),
                      "sound": r["sound"] in ("True", "true", "1")}
                     for r in csv.DictReader(fh)]
     else:
@@ -258,9 +291,14 @@ def main(argv: list[str] | None = None) -> int:
 
         rows = []
         for d in depths:
+            # a prefix of the same saved set, so the deep rows are still a
+            # fixed position set and still comparable to each other
+            use = (states if d < args.deep_from
+                   else states[:args.deep_positions])
             t0 = time.perf_counter()
-            print(f"depth {d}...", file=sys.stderr, flush=True)
-            rows += measure(states, d, workers=args.workers)
+            print(f"depth {d} on {len(use)} positions...",
+                  file=sys.stderr, flush=True)
+            rows += measure(use, d, workers=args.workers)
             print(f"  {time.perf_counter() - t0:.0f}s", file=sys.stderr)
         with open(csv_path, "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0]))
@@ -280,6 +318,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n{md}\n")
     print(f"wrote {md_path}")
 
+    # the figure is an output of this experiment, not a reward for passing:
+    # a soundness failure is exactly when someone needs to look at the plot
+    plot(rows, os.path.join(args.out_dir, "table_b.png"))
+
     broken = [r for r in rows if r["sound"] and r["agree_pct"] < 100.0]
     if broken:
         print("\nSOUNDNESS FAILURE - these variants must match plain minimax "
@@ -288,7 +330,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  depth {r['depth']} {r['variant']}: "
                   f"{r['agree_pct']}% agreement", file=sys.stderr)
         return 1
-    plot(rows, os.path.join(args.out_dir, "table_b.png"))
     return 0
 
 
