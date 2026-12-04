@@ -24,6 +24,7 @@ import os
 import random
 import sys
 import time
+from multiprocessing import Pool
 
 from v2.agents.alphabeta import AlphaBetaAgent
 from v2.agents.base import Budget
@@ -87,37 +88,76 @@ def save_positions(states: list[GameState], path: str) -> None:
         json.dump(payload, fh, indent=1)
 
 
-def measure(states: list[GameState], depth: int) -> list[dict]:
+def _measure_one(task: tuple[GameState, int]) -> list[dict]:
+    """Every variant on one position, at one depth.
+
+    Plain minimax is searched *once* here and reused as the reference for all
+    the other variants. Re-running it per variant costs seven identical
+    unpruned searches a position, which at depth 4 is the whole runtime.
+    """
+    state, depth = task
+    ref = MinimaxAgent(depth=depth)
+    ref.choose(state.copy(), Budget.of_depth(depth))
+    ref_stats = ref.stats()
+    ref_value = ref_stats["per_depth"][-1]["value"]
+
+    out = []
+    for label, flags, _sound in VARIANTS:
+        if label == "plain minimax":
+            nodes, time_s, value = (ref_stats["nodes"], ref_stats["time_s"],
+                                    ref_value)
+            tt_rate = 0.0          # no table to hit
+        else:
+            agent = AlphaBetaAgent(depth=depth, **flags)
+            agent.choose(state.copy(), Budget.of_depth(depth))
+            st = agent.stats()
+            nodes, time_s = st["nodes"], st["time_s"]
+            value = st["per_depth"][-1]["value"]
+            tt_rate = st.get("tt_hit_rate", 0.0)
+        out.append({"variant": label, "nodes": nodes, "time_s": time_s,
+                    "agree": int(value == ref_value), "tt_rate": tt_rate})
+    return out
+
+
+def measure(states: list[GameState], depth: int, workers: int = 0) -> list[dict]:
+    """Node counts, timings and agreement for every variant at one depth.
+
+    Positions are independent, so they fan out across cores. Timings are
+    per-process CPU work on one position each, so they stay comparable - what
+    would not be comparable is timing two variants concurrently on one core.
+    """
+    workers = workers or (os.cpu_count() or 1)
+    tasks = [(s, depth) for s in states]
+    acc: dict[str, dict] = {label: {"nodes": 0, "time_s": 0.0, "agree": 0,
+                                    "tt_rate": 0.0}
+                            for label, _, _ in VARIANTS}
+    if workers > 1 and len(tasks) > 1:
+        with Pool(workers) as pool:
+            results = pool.map(_measure_one, tasks, chunksize=1)
+    else:
+        results = [_measure_one(t) for t in tasks]
+    for per_position in results:
+        for r in per_position:
+            d = acc[r["variant"]]
+            d["nodes"] += r["nodes"]
+            d["time_s"] += r["time_s"]
+            d["agree"] += r["agree"]
+            d["tt_rate"] += r["tt_rate"]
+
+    n = len(states)
     rows = []
-    for label, flags, sound in VARIANTS:
-        nodes = time_s = agree = compared = 0
-        for s in states:
-            ref = MinimaxAgent(depth=depth)
-            ref_move = ref.choose(s.copy(), Budget.of_depth(depth))
-            ref_value = ref.stats()["per_depth"][-1]["value"]
-
-            if label == "plain minimax":
-                agent, value, move = ref, ref_value, ref_move
-                nodes += ref.stats()["nodes"]
-                time_s += ref.stats()["time_s"]
-            else:
-                agent = AlphaBetaAgent(depth=depth, **flags)
-                move = agent.choose(s.copy(), Budget.of_depth(depth))
-                st = agent.stats()
-                value = st["per_depth"][-1]["value"]
-                nodes += st["nodes"]
-                time_s += st["time_s"]
-            compared += 1
-            agree += (value == ref_value)
-
-        n = len(states)
-        b_eff = (nodes / n) ** (1.0 / depth) if nodes else 0.0
+    for label, _flags, sound in VARIANTS:
+        d = acc[label]
+        b_eff = (d["nodes"] / n) ** (1.0 / depth) if d["nodes"] else 0.0
         rows.append({
             "variant": label, "depth": depth, "positions": n, "sound": sound,
-            "nodes_per_move": round(nodes / n, 1),
-            "ms_per_move": round(time_s / n * 1000, 2),
+            "nodes_per_move": round(d["nodes"] / n, 1),
+            "ms_per_move": round(d["time_s"] / n * 1000, 2),
             "b_eff": round(b_eff, 2),
-            "agree_pct": round(100.0 * agree / max(1, compared), 1),
+            "agree_pct": round(100.0 * d["agree"] / max(1, n), 1),
+            # mean over positions, not over probes: every position weighs the
+            # same, which is what "how well does the table work here" means
+            "tt_hit_pct": round(100.0 * d["tt_rate"] / n, 1),
         })
     return rows
 
@@ -138,14 +178,18 @@ def render(rows: list[dict], depths: list[int]) -> str:
                 "speedup": f"{base / max(1e-9, r['nodes_per_move']):.1f}x",
                 "ms": f"{r['ms_per_move']:,.1f}",
                 "b_eff": f"{r['b_eff']:.2f}",
+                "tt": (f"{r.get('tt_hit_pct', 0):.0f}%"
+                       if r["variant"] != "plain minimax" else "-"),
                 "agree": (f"{r['agree_pct']:.0f}%"
                           + ("" if r["sound"] else "  *unsound*")),
             })
         out.append(f"### Depth {d}\n\n" + markdown_table(
-            shown, ["variant", "nodes", "speedup", "ms", "b_eff", "agree"],
+            shown, ["variant", "nodes", "speedup", "ms", "b_eff", "tt",
+                    "agree"],
             ["Variant", "nodes/move", "vs plain", "ms/move",
-             "b<sub>eff</sub>", "same value as plain minimax"],
-            {"nodes": "r", "speedup": "r", "ms": "r", "b_eff": "r"}))
+             "b<sub>eff</sub>", "TT hit rate", "same value as plain minimax"],
+            {"nodes": "r", "speedup": "r", "ms": "r", "b_eff": "r",
+             "tt": "r"}))
     return "\n\n".join(out)
 
 
@@ -180,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--positions", type=int, default=200)
     ap.add_argument("--depths", default="1,2,3")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=0,
+                    help="positions are independent; default is every core")
     ap.add_argument("--out-dir", default="results")
     ap.add_argument("--from-csv", default=None,
                     help="re-render the table from an existing CSV")
@@ -196,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
                      "ms_per_move": float(r["ms_per_move"]),
                      "b_eff": float(r["b_eff"]),
                      "agree_pct": float(r["agree_pct"]),
+                     "tt_hit_pct": float(r.get("tt_hit_pct") or 0.0),
                      "sound": r["sound"] in ("True", "true", "1")}
                     for r in csv.DictReader(fh)]
     else:
@@ -213,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
         for d in depths:
             t0 = time.perf_counter()
             print(f"depth {d}...", file=sys.stderr, flush=True)
-            rows += measure(states, d)
+            rows += measure(states, d, workers=args.workers)
             print(f"  {time.perf_counter() - t0:.0f}s", file=sys.stderr)
         with open(csv_path, "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0]))
