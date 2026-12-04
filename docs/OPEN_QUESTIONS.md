@@ -1,5 +1,21 @@
 # Open rule questions
 
+> **All five are settled (#1). Every recommendation below was taken as written,
+> nobody objected, and all five are implemented and tested.** RULES.md is now
+> the authority on the decisions; this file is kept for the reasoning behind
+> them, which the report uses.
+>
+> | | Decision | Where it lives |
+> |---|---|---|
+> | Q1 | No legal placement: pass, the piece forfeits to your reserve | `legal_moves` returns `PASS_MOVE` in placement; `apply` credits the reserve |
+> | Q2 | `PASS`, legal only when nothing else is, consumes a turn | `MoveKind.PASS`; unreachable under `teleport` |
+> | Q3 | Clearing is mandatory and automatic | `clear_runs`, called from `apply` |
+> | Q4 | P must be even | `GameConfig.__post_init__` rejects odd P |
+> | Q5 | A config option, measured rather than asserted | `Phase2First`, swept in Table D (#15) |
+>
+> Supported configurations are STANDARD and QUICK; everything else is
+> experimental. See RULES.md.
+
 RULES.md is good enough to start on, but these cases are not covered and the
 engine has to do *something* in each of them. Every one of them is reachable in
 a normal game, not a theoretical edge case. Decide them before the engine is
