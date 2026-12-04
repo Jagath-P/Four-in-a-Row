@@ -44,8 +44,14 @@ from v2.experiments.elo import markdown_table, wilson_ci
 #: 8x8 K=5 P=10 is STANDARD.
 DEFAULT_BOARDS = [(6, 4, 6), (7, 5, 8), (8, 5, 10), (9, 5, 12), (10, 6, 16)]
 
-#: P values for the occupancy sweep, at fixed 8x8 K=5. 2P/64 spans 19%-50%.
-DEFAULT_OCCUPANCY_P = [6, 8, 10, 12, 14, 16]
+#: P values for the occupancy sweep, at fixed 8x8 K=5. 2P/64 spans 25%-50%.
+#:
+#: The low end is not a choice: `P >= K+2` makes P=8 the smallest legal value
+#: at K=5, so 25% is the floor this board can reach. That is unlucky, because
+#: 25% is roughly where we expect the players to stop interacting and it would
+#: be better to have points either side of it. Reaching lower needs a smaller
+#: K, which would change two variables at once.
+DEFAULT_OCCUPANCY_P = [8, 10, 12, 14, 16]
 OCCUPANCY_BOARD = (8, 5)
 
 DEFAULT_OPENINGS = ["alternate", "1-2-2", "pie"]
@@ -513,27 +519,38 @@ def run_missing_cells(args: argparse.Namespace, raw_csv: Path) -> list[dict]:
     # the agent is part of the cell name, not just the row: without it a
     # second agent's run would see the first agent's games and skip every cell
     jobs: list[tuple[str, GameConfig]] = []
+
+    def add(name: str, **kw) -> None:
+        """Build a cell, or skip it with a warning if the config is illegal.
+
+        An overnight run over 57 cells must not die on cell 46 because one
+        (N, K, P) combination violates `P >= K+2` - the first 45 cells'
+        games would be lost with it. GameConfig is the authority on what is
+        legal, so the check is "ask it and catch", not a second copy of its
+        rules here.
+        """
+        try:
+            jobs.append((name, GameConfig(S=args.S, M=args.M, **kw)))
+        except ValueError as e:
+            print(f"skipping {name}: {e}", file=sys.stderr)
+
     for (n, k, p) in args.boards:
         for o in args.openings:
             for p2 in args.phase2:
-                jobs.append((
-                    f"grid-{n}x{n}K{k}P{p}-{o}-{p2}-{args.agent}",
-                    GameConfig(N=n, K=k, P=p, S=args.S, M=args.M,
-                               opening=OPENINGS[o], phase2_first=PHASE2[p2],
-                               move_type=MOVE_TYPES[args.move_type],
-                               drop_rule=DROP_RULES[args.drop_rule]),
-                ))
+                add(f"grid-{n}x{n}K{k}P{p}-{o}-{p2}-{args.agent}",
+                    N=n, K=k, P=p,
+                    opening=OPENINGS[o], phase2_first=PHASE2[p2],
+                    move_type=MOVE_TYPES[args.move_type],
+                    drop_rule=DROP_RULES[args.drop_rule])
     n, k = OCCUPANCY_BOARD
     for p in args.occupancy_p:
         for mt in args.occupancy_move_types:
-            jobs.append((
-                f"occ-{n}x{n}K{k}P{p}-{mt}-{args.agent}",
-                GameConfig(N=n, K=k, P=p, S=args.S, M=args.M,
-                           opening=OPENINGS[args.openings[0]],
-                           phase2_first=PHASE2[args.phase2[0]],
-                           move_type=MOVE_TYPES[mt],
-                           drop_rule=DROP_RULES[args.drop_rule]),
-            ))
+            add(f"occ-{n}x{n}K{k}P{p}-{mt}-{args.agent}",
+                N=n, K=k, P=p,
+                opening=OPENINGS[args.openings[0]],
+                phase2_first=PHASE2[args.phase2[0]],
+                move_type=MOVE_TYPES[mt],
+                drop_rule=DROP_RULES[args.drop_rule])
 
     todo = [(name, cfg) for name, cfg in jobs if counts[name] < args.games]
     print(f"{len(jobs)} cells, {len(jobs) - len(todo)} already complete, "
