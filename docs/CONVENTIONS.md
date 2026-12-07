@@ -12,33 +12,17 @@ scores a point, and the cleared pieces return to the scorer's reserve to be
 dropped back in later. First to S points wins, with a cap of M turns each.
 
 Full rules: `RULES.md`. Decisions still open: `docs/OPEN_QUESTIONS.md`.
-Module layout: `docs/ARCHITECTURE.md`. Schedule: `docs/PLAN.md`.
+Module layout: `docs/ARCHITECTURE.md`.
 
 Deadline is tight (3 working days). Nobody has time to re-prompt or debug an
 integration mismatch, so the rules below are not style preferences — they are
 the things that cause a mismatch.
 
-## How work is assigned
-
-Every task is one file in `docs/issues/NN-*.md`, matching GitHub issue `#NN`.
-Each issue names the exact files it owns, its scope, and its acceptance
-criteria.
-
-**Working on something means: read `docs/issues/NN-*.md`, implement exactly the
-files it lists, satisfy exactly its acceptance criteria, stop.** If the issue
-and this file disagree, the issue wins. If the issue is unclear, do not guess at
-a design — the answer is almost always already written in
-`docs/ARCHITECTURE.md`.
-
-Do not edit files belonging to another issue. The layout exists so five people
-can work at once; a helpful drive-by fix in someone else's file is a merge
-conflict they have to resolve at 2am.
-
 ## The interfaces are frozen
 
 `v2/` is already scaffolded. Every dataclass has its real fields and every
-function its real signature; unimplemented bodies `raise NotImplementedError`
-with a `TODO(#NN)` naming the issue that fills them in.
+function its real signature; unimplemented bodies raise
+`NotImplementedError`.
 
 **Fill the bodies in. Never rename a field, change a signature, or alter a
 dataclass.** Other people have already written code against these names.
@@ -125,4 +109,4 @@ experiments. Four tables carry the report:
 | D | Is the game fair: P1 win rate across openings and configs | #15 |
 
 So when trading off: a correct engine and a defensible table beat an extra
-feature. If something has to give, `docs/PLAN.md` has the cut list.
+feature.
