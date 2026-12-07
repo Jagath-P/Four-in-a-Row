@@ -40,6 +40,12 @@ Pass cannot occur under `teleport` moves: the board holds 2P pieces and at least
 
 - First player to S points wins immediately (default S = 3)
 - Each player gets at most M turns in phase 2 (default M = 50). When both have used them up, the player with more points wins, and equal points is a draw
+  - M = 50 is generous rather than tight. On SMALL, #17 swept M over 20, 30, 50
+    and 80 at 384 games each: phase 2 uses 3.2 turns per player under teleport
+    and 4.8 under one-step, so no game came near even the smallest cap. The
+    default is left at 50 because that sweep covers 6x6 only, and the one
+    measurement that touches 8x8 points the other way - Table D saw 29.9% of
+    one-step games there decided by the cap
 
 ## Options (chosen before the game starts)
 
@@ -73,7 +79,8 @@ QUICK is for showing the whole arc of a game inside a presentation and is
 schedule ends on P1, so `not-last` hands P2 the opening phase-2 move and with
 it the game. Measured, P1 wins 12.8% of QUICK games. SMALL is the cheap
 experiment preset: measured at 50.3% P1 (45.3-55.2, 384 games), 21.7 plies
-average, no draws, and the turn cap never binds.
+average, no draws, and the turn cap never binds - 0 of 1,536 teleport games
+reached it across four values of M (#17).
 
 On STANDARD the awkward cases are not reachable in practice. Phase-1 deadlock
 needs every one of the 44 empty cells to be line-completing for you; being
