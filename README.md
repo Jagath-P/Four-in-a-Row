@@ -126,6 +126,13 @@ makes it worth keeping: see [results/mcts.md](results/mcts.md).
 | | Game length, and whether the turn cap M was the right guess | [game_length.md](results/game_length.md) |
 | | The pie rule, once an agent could actually elect the swap | [pie.md](results/pie.md) |
 
+**Read the scope note before the numbers.** Every *strength* result above —
+the ladder, both ablations, MCTS, the snowball and the turn cap — is measured
+on the 6x6 SMALL preset, because 8x8 at 384 games a cell is weeks of CPU.
+Table D is the only experiment that touches the shipped 8x8 board, and it uses
+`greedy` on both sides. So nothing here measures how strong these agents are at
+8x8; [§5 of the report](docs/REPORT.md) says so at the top and explains why.
+
 The write-up is [**docs/REPORT.md**](docs/REPORT.md).
 
 ## Docs

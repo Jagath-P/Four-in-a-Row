@@ -132,10 +132,38 @@ produce a plausible wrong number:
   identical game 384 times, and 384 copies of one game is a sample of size 1.
 - **Every game's seed in the CSV**, so a surprising game can be replayed.
 
-Experiments run on the SMALL preset (`6x6`, `K=4`, `P=8`, `S=2`, `M=30`)
-rather than STANDARD. SMALL is about 70x faster per game at the same depth,
-which is what makes 384 games per cell affordable across every cell of every
-table, and it is measured balanced on its own terms: 50.3% P1 (45.3-55.2).
+### What these results are measured on, and what they are not
+
+**Every strength result below is measured on a 6x6 game, not the 8x8 game this
+project ships.** This is the single most important caveat in the report and it
+is stated here rather than in a footnote, because reading past it makes every
+number mean something it does not.
+
+Experiments run on the SMALL preset — `6x6`, `K=4`, `P=8`, `S=2`, `M=30` —
+rather than STANDARD's `8x8`, `K=5`, `P=10`, `S=3`, `M=50`. SMALL is about 70x
+faster per game at the same search depth, and that factor is what makes 384
+games per cell affordable across every cell of every table; at 8x8 the same
+grid is weeks of CPU. SMALL is also balanced on its own terms, 50.3% P1
+(45.3-55.2), so it is not a degenerate board.
+
+| | What it measures | Board |
+|---|---|---|
+| Table A | the Elo ladder | 6x6 only |
+| Table B | what each search feature bought | 6x6 only |
+| Table C | what each eval component bought | 6x6 only |
+| §5.5 snowball | P(win \| scored first) | 6x6 only |
+| §5.6 MCTS | UCT against the ladder | 6x6 only |
+| §5.7 turn cap | whether `M` binds | 6x6 only |
+| §5.8 pie rule | what choosing a side is worth | 6x6 only |
+| **Table D** | **is the game fair** | **6x6 through 10x10, 8x8 included** |
+
+So Table D is the only experiment that touches the shipped board, and it does
+so with `greedy` on both sides. **Nothing in this report measures how strong
+our agents are at 8x8.** Alpha-beta's depth advantage should transfer — the
+branching factor is worse there, about 440 against 160, which makes pruning
+matter more rather than less — but that is an argument, not a measurement, and
+it should be read as one. The honest summary is that we characterised the
+*mechanics* of our game across board sizes and the *agents* on one small board.
 
 ### 5.1 Table A — the Elo ladder
 
