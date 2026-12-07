@@ -64,6 +64,7 @@ def parse_spec(spec: str, seed: int = 0, weights: dict | None = None) -> Agent:
         alphabeta:4,radius=3       -- candidate filter radius
         mcts:1000
         mcts:1000,uniform          -- unbiased playouts
+        mcts:1000,c=0.7            -- UCT exploration constant
 
     `seed` is threaded into the agent so parallel arena workers never share an
     RNG, and `weights` lets the eval ablation (#14) swap the weight dict
@@ -97,12 +98,19 @@ def parse_spec(spec: str, seed: int = 0, weights: dict | None = None) -> Agent:
         return MinimaxAgent(depth=number(2), weights=weights, seed=seed)
     if head == "mcts":
         iterations = number(1000)
-        flags = {p for p in parts[1:]}
-        unknown = flags - {"uniform", "biased"}
-        if unknown:
-            raise ValueError(f"{spec!r}: unknown mcts flag(s) {sorted(unknown)}")
+        kw: dict = {}
+        flags = set()
+        for flag in parts[1:]:
+            key, _, value = flag.partition("=")
+            if key == "c" and value:
+                kw["c"] = float(value)      # #10 sweeps this
+            elif flag in ("uniform", "biased"):
+                flags.add(flag)
+            else:
+                raise ValueError(f"{spec!r}: unknown mcts flag {flag!r}; "
+                                 f"expected uniform, biased or c=N")
         return MCTSAgent(iterations=iterations, seed=seed, weights=weights,
-                         biased_playouts="uniform" not in flags)
+                         biased_playouts="uniform" not in flags, **kw)
     if head == "alphabeta":
         kwargs: dict = {"depth": number(3), "weights": weights, "seed": seed}
         for flag in parts[1:]:
