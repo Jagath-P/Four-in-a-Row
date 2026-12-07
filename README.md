@@ -20,7 +20,7 @@ on the board or in your hand.
 
 ```bash
 pip install -r requirements.txt
-pytest                               # 261 tests
+pytest                               # 263 tests
 python -m v2.web.app                 # then open http://localhost:5000
 ```
 
