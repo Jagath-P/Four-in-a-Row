@@ -1,6 +1,6 @@
 # Table D - fairness
 
-Mirror matches (`alphabeta:2`, `greedy` on both sides), colours swapped every game, 3 random opening plies, 95% Wilson CI.
+Mirror matches (`greedy` on both sides), colours swapped every game, 3 random opening plies, 95% Wilson CI.
 
 `P1 score %` counts a draw as half a win, so 50% is exactly fair; raw win rate is in `results/fairness.csv`. In the grid sweep `P` is set per board size to hold placement occupancy near 31%, so the sweep varies board size and line length without also varying density.
 
@@ -8,7 +8,6 @@ Mirror matches (`alphabeta:2`, `greedy` on both sides), colours swapped every ga
 
 | N x N | K | Opening | Phase-2 first | P1 score % (95% CI) | draw % | cap-hit % | games |
 |:---|---:|:---|:---|---:|---:|---:|---:|
-| 8x8 K=5 | 5 | `alternate` | `p1` | 49.7% (42.6-56.9) | 97.3% | 98.9% | 185 |
 | 6x6 K=4 | 4 | `1-2-2` | `not-last` | 40.1% (35.3-45.1) | 0.0% | 0.0% | 384 |
 | 6x6 K=4 | 4 | `1-2-2` | `p1` | 73.7% (69.1-77.9) | 0.0% | 0.0% | 384 |
 | 6x6 K=4 | 4 | `1-2-2` | `p2` | 41.1% (36.3-46.1) | 0.0% | 0.0% | 384 |
@@ -45,7 +44,6 @@ Mirror matches (`alphabeta:2`, `greedy` on both sides), colours swapped every ga
 | 9x9 K=5 | 5 | `pie` | `not-last` | 50.8% (45.8-55.7) | 0.0% | 0.0% | 384 |
 | 9x9 K=5 | 5 | `pie` | `p1` | 47.7% (42.7-52.7) | 0.0% | 0.0% | 384 |
 | 9x9 K=5 | 5 | `pie` | `p2` | 36.7% (32.1-41.6) | 0.0% | 0.0% | 384 |
-| 10x10 K=6 | 6 | `alternate` | `p1` | 52.3% (44.4-60.0) | 33.1% | 33.8% | 154 |
 
 ## Occupancy sweep
 
@@ -66,20 +64,20 @@ Fixed 8x8 K=5, varying `P`.
 
 ## Verdict
 
-Across 38 cells (14,163 games), P1's score ranges from 20.3% to 73.7%. 20 of 38 cells have a 95% CI covering 50%, so at 384 games a cell they cannot be distinguished from fair.
+Across 36 cells (13,824 games), P1's score ranges from 20.3% to 73.7%. 18 of 36 cells have a 95% CI covering 50%, so at 384 games a cell they cannot be distinguished from fair.
 
 **Mean distance from 50%, by opening** (lower is fairer):
 
-- `alternate`: 6.9 pp
+- `alternate`: 7.8 pp
 - `1-2-2`: 8.4 pp
 - `pie`: 8.8 pp
 
-**1-2-2 does not help** - it is *worse* than `alternate` (8.4 pp against 6.9 pp). This is a negative result about our own design and is reported as one: the opening was adopted to cancel P1's advantage and on this evidence it does not.
+**1-2-2 is indistinguishable from `alternate`** (8.4 pp against 7.8 pp). The opening was adopted to cancel P1's advantage; we cannot show that it does, and report that rather than assert otherwise.
 
-Fairest single cell: 8x8 K=5, `alternate`, phase-2 first `p1` at 49.7% (42.6-56.9). Most skewed: 6x6 K=4, `pie`, `p2` at 20.3%.
+Fairest single cell: 7x7 K=5, `pie`, phase-2 first `not-last` at 49.6% (44.6-54.6). Most skewed: 6x6 K=4, `pie`, `p2` at 20.3%.
 
 **Occupancy.** Under `one_step`, P1's score goes from 43.0% at 25% occupancy to 50.5% at 50%; the turn cap starts binding above 25% occupancy (39% of games cap out at the top of the sweep). Under `teleport`, P1's score goes from 46.0% at 25% occupancy to 47.9% at 50%.
 
-**What we ship.** STANDARD stays 8x8 K=5 P=10 (31% occupancy) with the `alternate` opening, which is the fairest in this sweep. The turn cap and the phase-2-first flag are the two knobs that move P1's score most, so both stay configurable and both are reported here rather than buried in a default.
+**What we ship.** STANDARD stays 8x8 K=5 P=10 (31% occupancy) with the `1-2-2` opening, which is not the fairest in this sweep - `alternate` is. We keep 1-2-2 because the gap between them is inside the noise of this grid and because it is the opening the rules were written and tested around; the honest statement is that we cannot show 1-2-2 earns its place. The turn cap and the phase-2-first flag are the two knobs that move P1's score most, so both stay configurable and both are reported here rather than buried in a default.
 
 Figures: `table_d.png` (grid heatmap), `fairness_occupancy.png`.

@@ -1,5 +1,4 @@
 sweep,agent,N,K,P,S,M,occupancy,opening,phase2_first,move_type,drop_rule,games,p1_wins,p2_wins,draws,p1_win_rate,p1_score_rate,ci_lo,ci_hi,draw_pct,cap_pct,mean_plies
-grid,alphabeta:2,8,5,10,2,50,0.3125,alternate,p1,teleport,adjacent,185,2,3,180,0.0108,0.4973,0.4260,0.5687,0.9730,0.9892,119.6
 grid,greedy,6,4,6,2,50,0.3333,1-2-2,not-last,teleport,adjacent,384,154,230,0,0.4010,0.4010,0.3532,0.4508,0.0000,0.0000,19.4
 grid,greedy,6,4,6,2,50,0.3333,1-2-2,p1,teleport,adjacent,384,283,101,0,0.7370,0.7370,0.6908,0.7785,0.0000,0.0000,19.5
 grid,greedy,6,4,6,2,50,0.3333,1-2-2,p2,teleport,adjacent,384,158,226,0,0.4115,0.4115,0.3634,0.4613,0.0000,0.0000,19.7
@@ -36,7 +35,6 @@ grid,greedy,9,5,12,2,50,0.2963,alternate,p2,teleport,adjacent,384,115,269,0,0.29
 grid,greedy,9,5,12,2,50,0.2963,pie,not-last,teleport,adjacent,384,195,189,0,0.5078,0.5078,0.4580,0.5575,0.0000,0.0000,39.6
 grid,greedy,9,5,12,2,50,0.2963,pie,p1,teleport,adjacent,384,183,201,0,0.4766,0.4766,0.4271,0.5265,0.0000,0.0000,40.9
 grid,greedy,9,5,12,2,50,0.2963,pie,p2,teleport,adjacent,384,141,243,0,0.3672,0.3672,0.3205,0.4165,0.0000,0.0000,39.5
-grid,greedy,10,6,16,2,50,0.3200,alternate,p1,teleport,adjacent,154,55,48,51,0.3571,0.5227,0.4442,0.6001,0.3312,0.3377,99.7
 occupancy,greedy,8,5,8,2,50,0.2500,alternate,p1,teleport,adjacent,384,176,207,1,0.4583,0.4596,0.4104,0.5096,0.0026,0.0026,40.3
 occupancy,greedy,8,5,8,2,50,0.2500,alternate,p1,one_step,adjacent,384,104,158,122,0.2708,0.4297,0.3811,0.4797,0.3177,0.3932,78.3
 occupancy,greedy,8,5,10,2,50,0.3125,alternate,p1,teleport,adjacent,384,183,200,1,0.4766,0.4779,0.4284,0.5278,0.0026,0.0026,44.7

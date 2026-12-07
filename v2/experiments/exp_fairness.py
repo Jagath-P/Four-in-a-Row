@@ -339,10 +339,16 @@ def verdict(cells: list[dict]) -> str:
 
     lines.append(
         f"**What we ship.** STANDARD stays 8x8 K=5 P=10 (31% occupancy) with "
-        f"the `{fairest}` opening, which is the fairest in this sweep. The "
-        f"turn cap and the phase-2-first flag are the two knobs that move P1's "
-        f"score most, so both stay configurable and both are reported here "
-        f"rather than buried in a default.")
+        f"the `1-2-2` opening"
+        + ("" if fairest == "1-2-2" else
+           f", which is not the fairest in this sweep - `{fairest}` is. We "
+           f"keep 1-2-2 because the gap between them is inside the noise of "
+           f"this grid and because it is the opening the rules were written "
+           f"and tested around; the honest statement is that we cannot show "
+           f"1-2-2 earns its place")
+        + f". The turn cap and the phase-2-first flag are the two knobs that "
+        f"move P1's score most, so both stay configurable and both are "
+        f"reported here rather than buried in a default.")
     return "\n".join(lines)
 
 
