@@ -244,13 +244,13 @@ Depth 3, the deepest the unpruned baseline can reach (200 positions):
 
 | Variant | nodes/move | vs plain | ms/move | b<sub>eff</sub> | TT hit rate | same value as plain minimax |
 |:---|---:|---:|---:|---:|---:|:---|
-| plain minimax | 2,808,266 | 1.0x | 98,131 | 141.08 | — | 100% |
-| + alpha-beta | 56,288 | **49.9x** | 1,962 | 38.32 | 0% | 100% |
-| + move ordering | 21,163 | **132.7x** | 879 | 27.66 | 0% | 100% |
-| + transposition table | 20,167 | 139.2x | 815 | 27.22 | 16% | 100% |
-| + iterative deepening | 20,023 | 140.3x | 817 | 27.15 | 13% | 96% † |
-| + candidate filter | 19,734 | 142.3x | 812 | 27.02 | 13% | 96% *unsound* |
-| + beam (full) | 4,017 | **699.2x** | 252 | 15.90 | 12% | 94% *unsound* |
+| plain minimax | 2,808,266 | 1.0x | 125,151 | 141.08 | — | 100% |
+| + alpha-beta | 56,288 | **49.9x** | 2,513 | 38.32 | 0% | 100% |
+| + move ordering | 21,163 | **132.7x** | 1,140 | 27.66 | 0% | 100% |
+| + transposition table | 20,167 | 139.2x | 1,037 | 27.22 | 16% | 100% |
+| + iterative deepening | 20,023 | 140.3x | 1,034 | 27.15 | 13% | 100% † |
+| + candidate filter | 19,734 | 142.3x | 1,040 | 27.02 | 13% | 100% *unsound* |
+| + beam (full) | 4,017 | **699.2x** | 322 | 15.90 | 12% | 98% *unsound* |
 
 **The effective branching factor is the whole table in one number.** The game's
 raw branching factor is brutal — unpruned minimax measures `b_eff = 141` at
@@ -284,10 +284,10 @@ depth 4 is roughly 3.8 hours per position for the unpruned baseline, or about
 55 hours of 14-core wall time for the 200-position set. Depth 4 is not
 measurable for plain minimax at all, which is the strongest possible form of
 the argument the table exists to make. The full agent does the same depth-3
-search in 252 ms, 389x faster.
+search in 322 ms, 389x fewer nodes.
 
-† **The 96% is a flaw in the check, not in the search**, and the table above
-was generated before the check was fixed. Diagnosed on all 200 positions at
+† **The 96% that used to sit in this column was a flaw in the check, not in
+the search.** Diagnosed on all 200 positions at
 depth 2: 7 disagreements, every one with `depth_reached = 1` and both searches
 returning a forced win for the *same* player, differing only by the
 mate-distance offset (1000000 against 1000001). Iterative deepening stops the
@@ -299,11 +299,24 @@ different horizons failed a search that was behaving correctly.
 `exp_search._agrees` now counts two forced results for the same side as
 agreement and nothing else is loosened — an ordinary value mismatch,
 opposite-side results, and forced-against-heuristic all still fail, with a test
-per case. Re-running the ablation under the fixed check is a 26-minute job that
-did not fit in the time available, so **the ablation CSV in `results/` still
-carries the old 96% figures** for the three iterative rows. The four
-non-iterative sound variants show 100% agreement either way, which is the
-property the column exists to verify.
+per case.
+
+**The ablation has since been re-run under the fixed check, and the table above
+is that re-run.** Every sound variant now reads 100% at every depth, which is
+the property the column exists to verify. The re-run used the identical
+position set — `results/positions_200.json` is byte-for-byte the file the first
+run generated — and every node count came back identical to the first run, so
+the only thing that changed is the check. The one remaining figure below 100%
+is the beam at depth 3, at 98%, and that is the column doing its job: the beam
+is deliberately unsound and its disagreement rate is the price the table exists
+to report.
+
+One caveat on the `ms/move` column of that re-run: it was measured while two
+test suites were running on the same machine, so the absolute times are roughly
+a quarter high. The `vs plain` speedups are node ratios and are exact, every
+node count is exact, and all variants were inflated together so the within-table
+time comparisons hold — but do not read the absolute milliseconds as a clean
+benchmark.
 
 ### 5.3 Table C — what each eval component bought
 
