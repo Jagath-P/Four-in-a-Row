@@ -38,11 +38,14 @@ from v2.experiments.elo import (bootstrap_ci, fit_elo, fmt_ci, markdown_table,
 #: pruning belongs in Table B (#13), which measures it on a fixed position set
 #: where the comparison is clean.
 #:
-#: MCTS (#10) is not implemented yet. Add it with --agents once it lands: it
-#: is the one agent that needs no eval, so it separates "our search is good"
-#: from "our eval is good".
+#: mcts:1000 landed with #10 and is now a rung. It is the one agent whose
+#: strength is not inherited from `evaluate()`, which is what separates "our
+#: search is good" from "our eval is good" - so where it lands on this ladder
+#: is the most informative single row in the table. Its own experiment,
+#: `exp_mcts.py`, has the equal-time and equal-node comparisons and the
+#: uniform-vs-biased playout ablation that a single Elo number cannot show.
 DEFAULT_AGENTS = ["random", "greedy", "minimax:2",
-                  "alphabeta:2", "alphabeta:3", "alphabeta:4"]
+                  "alphabeta:2", "alphabeta:3", "alphabeta:4", "mcts:1000"]
 
 OUT_DIR = "results"
 
