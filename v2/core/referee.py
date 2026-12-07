@@ -6,7 +6,7 @@ import random
 import time
 from dataclasses import asdict, dataclass, field
 
-from v2.agents.base import Budget
+from v2.agents.base import Budget, wants_swap
 from v2.core.config import STANDARD, GameConfig, Opening
 from v2.core.moves import Move, MoveKind, apply, legal_moves
 from v2.core.state import P1, P2, GameState, Phase
@@ -47,12 +47,19 @@ def play_game(agent_a, agent_b, config: GameConfig = STANDARD, seed: int = 0,
 
     Validates every agent move against `legal_moves` and raises on an illegal
     one, naming the move.
+
+    Under the pie opening the player to move after the first placement is asked
+    whether it wants to swap sides - see `agents.base.wants_swap`. A taken swap
+    is recorded in `moves` as a SWAP so a record still replays, and it counts
+    towards `plies` the way every recorded entry does, but it is not a board
+    move: `apply()` rejects it and the random opening never chooses it.
     """
     state = GameState.new(config)
     rng = random.Random(seed)
     move_budget = budget if budget is not None else Budget()
     agents = {P1: agent_a, P2: agent_b}
-    pie_swapped = False
+    pie_offered = config.opening is not Opening.PIE   # nothing to offer
+    board_plies = 0        # the random opening counts board moves, not the swap
 
     moves: list[dict] = []
     per_move_time: list[float] = []
@@ -62,17 +69,23 @@ def play_game(agent_a, agent_b, config: GameConfig = STANDARD, seed: int = 0,
 
     while state.winner is None:
         player = state.to_move
-        legal = legal_moves(state)
-        can_swap = (
-            config.opening is Opening.PIE
-            and state.phase is Phase.PLACEMENT
-            and state.placements_made == 1
-            and not pie_swapped
-        )
-        if can_swap:
-            legal = [*legal, Move(MoveKind.SWAP)]
+        if (not pie_offered and state.phase is Phase.PLACEMENT
+                and state.placements_made == 1):
+            # Asked of the agent, never drawn from `legal_moves` and never left
+            # to the random opening. The swap exchanges which agent sits on
+            # which side, which no GameState can express, so it is not a move -
+            # see #31, and `agents.base.wants_swap`. Offered once: declining
+            # spends it.
+            pie_offered = True
+            if wants_swap(agents[player], state):
+                moves.append(Move(MoveKind.SWAP).to_dict())
+                per_move_time.append(0.0)
+                per_move_nodes.append(0)
+                agents[P1], agents[P2] = agents[P2], agents[P1]
+                continue
 
-        if len(moves) < random_opening_plies:
+        legal = legal_moves(state)
+        if board_plies < random_opening_plies:
             move = rng.choice(legal)
             dt = 0.0
             nodes = 0
@@ -91,11 +104,7 @@ def play_game(agent_a, agent_b, config: GameConfig = STANDARD, seed: int = 0,
         moves.append(move.to_dict())
         per_move_time.append(dt)
         per_move_nodes.append(nodes)
-
-        if move.kind is MoveKind.SWAP:
-            agents[P1], agents[P2] = agents[P2], agents[P1]
-            pie_swapped = True
-            continue
+        board_plies += 1
 
         rec = apply(state, move)
         if rec.points:

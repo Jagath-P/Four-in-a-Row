@@ -28,12 +28,61 @@ class Budget:
 @runtime_checkable
 class Agent(Protocol):
     """Every bot implements this. `stats()` feeds the nodes/move and s/move
-    columns of every results table, so fill it in even if some fields stay 0."""
+    columns of every results table, so fill it in even if some fields stay 0.
+
+    `wants_swap` is optional; agents that do not define it get the default
+    policy below.
+    """
     name: str
 
     def choose(self, state: GameState, budget: Budget) -> Move: ...
 
     def stats(self) -> dict: ...
+
+
+def default_wants_swap(state: GameState) -> bool:
+    """Should the player to move take the pie-rule swap? The default policy.
+
+    This reads the pie rule literally. The placer is meant to choose an opening
+    they would be content to hand over, so the question is not "is having a
+    piece on the board better than not having one" - it always is, and a policy
+    asking that swaps every game and measures nothing - but "was that placement
+    too good to leave standing".
+
+    With exactly one piece down, the value of a placement in a connect game is
+    its centrality, and centrality is counted exactly by how many K-windows run
+    through the cell. So the swap is taken when the placement sits above the
+    median cell by that count. No weights, no search: the one position where
+    this decision is made has a single piece on it, and nothing a weight could
+    say about it is better grounded than the window count.
+    """
+    from v2.core.lines import patterns_for   # core imports base; top-level cycles
+    from v2.core.state import EMPTY
+
+    cfg = state.config
+    placed = next((c for c, v in enumerate(state.board) if v != EMPTY), None)
+    if placed is None:
+        return False
+    by_cell = patterns_for(cfg).by_cell
+    counts = sorted(len(by_cell[c]) for c in range(cfg.cells))
+    return len(by_cell[placed]) > counts[len(counts) // 2]
+
+
+def wants_swap(agent, state: GameState) -> bool:
+    """The agent's own pie-rule policy if it has one, else the default.
+
+    Asked by the referee rather than returned from `choose`, and deliberately
+    not a member of `legal_moves`. The swap exchanges which *agent* sits on
+    which side, which is not a property of `GameState` at all: `apply()` cannot
+    perform it, a search cannot model it, and an agent cannot return it as a
+    move without the referee special-casing the answer. Asking directly is the
+    smaller and more honest interface - see #31, which is the bug report for
+    the version of this that did not exist.
+    """
+    own = getattr(agent, "wants_swap", None)
+    if own is not None:
+        return bool(own(state))
+    return default_wants_swap(state)
 
 
 #: Flags understood after the depth in an alphabeta spec, mapped to the

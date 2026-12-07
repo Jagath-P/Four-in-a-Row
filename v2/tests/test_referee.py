@@ -40,18 +40,18 @@ class _FirstMoveBot:
 
 
 class _SwapBot(_FirstMoveBot):
-    def __init__(self, name: str = "swapper") -> None:
-        super().__init__(name)
-        self.swapped = False
+    """Always takes the pie swap. The decision is not a move (#31): the referee
+    asks `wants_swap`, so returning SWAP from `choose` would be an illegal
+    move, which is the point of the hook."""
 
-    def choose(self, state: GameState, budget: Budget) -> Move:
-        if (state.config.opening is Opening.PIE
-                and state.phase is Phase.PLACEMENT
-                and state.placements_made == 1
-                and not self.swapped):
-            self.swapped = True
-            return Move(MoveKind.SWAP)
-        return super().choose(state, budget)
+    def __init__(self, name: str = "swapper", want: bool = True) -> None:
+        super().__init__(name)
+        self.want = want
+        self.asked = 0
+
+    def wants_swap(self, state: GameState) -> bool:
+        self.asked += 1
+        return self.want
 
 
 class _BadBot:
@@ -155,11 +155,84 @@ def test_illegal_move_raises_naming_move():
         play_game(_BadBot(bad), _FirstMoveBot(), QUICK, seed=0)
 
 
+PIE = GameConfig(N=6, K=4, P=6, S=1, M=20, opening=Opening.PIE)
+
+
 def test_pie_rule_swap_and_replay():
-    cfg = GameConfig(N=6, K=4, P=6, S=1, M=20, opening=Opening.PIE)
-    rec = play_game(_FirstMoveBot("alice"), _SwapBot("bob"), cfg, seed=0)
+    bob = _SwapBot("bob")
+    rec = play_game(_FirstMoveBot("alice"), bob, PIE, seed=0)
     assert rec.moves[1]["kind"] == "swap"
     assert rec.agent_names == ("bob", "alice")
+    assert bob.asked == 1                  # offered exactly once
     final = replay(rec)
     assert final.winner == rec.winner
     assert final.scores == rec.final_scores
+
+
+def test_declining_the_pie_swap_spends_the_offer():
+    """#31: the offer is resolved once. A bot that says no does not get asked
+    again later in placement, and no SWAP is recorded."""
+    bob = _SwapBot("bob", want=False)
+    rec = play_game(_FirstMoveBot("alice"), bob, PIE, seed=0)
+    assert bob.asked == 1
+    assert not any(m["kind"] == "swap" for m in rec.moves)
+    assert rec.agent_names == ("alice", "bob")
+
+
+def test_the_swap_is_never_asked_outside_the_pie_opening():
+    bob = _SwapBot("bob")
+    for opening in (Opening.ALTERNATE, Opening.ONE_TWO_TWO):
+        bob.asked = 0
+        play_game(_FirstMoveBot("alice"), bob,
+                  GameConfig(N=6, K=4, P=6, S=1, M=20, opening=opening), seed=0)
+        assert bob.asked == 0, opening
+
+
+def test_the_swap_is_not_a_legal_move_and_not_a_random_opening_ply():
+    """#31 again, from the other side. Before the fix, SWAP was appended to the
+    legal list, so `rng.choice` picked it in about 1 game in 36 - a rule firing
+    by accident rather than by decision, which is what made the pie row of
+    Table D unreadable."""
+    s = GameState.new(PIE)
+    apply(s, legal_moves(s)[0])
+    assert s.placements_made == 1
+    assert all(m.kind is not MoveKind.SWAP for m in legal_moves(s))
+
+    # The outcome is now the policy's, not the dice's: with a random opening
+    # covering the swap ply, a bot that wants it gets it every time and a bot
+    # that does not never does.
+    for seed in range(32):
+        taken = play_game(_RandomBot(seed), _SwapBot(want=True), PIE,
+                          seed=seed, random_opening_plies=4)
+        kept = play_game(_RandomBot(seed), _SwapBot(want=False), PIE,
+                         seed=seed, random_opening_plies=4)
+        assert any(m["kind"] == "swap" for m in taken.moves), seed
+        assert not any(m["kind"] == "swap" for m in kept.moves), seed
+
+
+def test_the_random_opening_gives_the_same_number_of_board_plies_with_a_swap():
+    """The SWAP occupies a slot in `moves`, so counting the random opening by
+    `len(moves)` would quietly give a swapped game one fewer random ply than an
+    unswapped one - and the pie row would then differ from the others for a
+    reason that has nothing to do with the pie rule."""
+    n = 4
+    swapped = play_game(_FirstMoveBot("a"), _SwapBot("b"), PIE, seed=1,
+                        random_opening_plies=n)
+    kept = play_game(_FirstMoveBot("a"), _SwapBot("b", want=False), PIE, seed=1,
+                     random_opening_plies=n)
+    board = [m for m in swapped.moves if m["kind"] != "swap"]
+    assert board[:n] == kept.moves[:n]
+
+
+def test_the_default_swap_policy_reads_centrality():
+    """No agent defines `wants_swap`, so the default decides: swap when the
+    opening placement is above the median cell by K-windows through it."""
+    from v2.agents.base import default_wants_swap
+
+    s = GameState.new(PIE)
+    apply(s, Move(MoveKind.PLACE, -1, 14))        # row 2, col 2 - central
+    assert default_wants_swap(s) is True
+
+    s = GameState.new(PIE)
+    apply(s, Move(MoveKind.PLACE, -1, 0))         # a corner
+    assert default_wants_swap(s) is False
