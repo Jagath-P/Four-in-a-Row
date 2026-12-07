@@ -1,0 +1,6 @@
+key,label,spec_a,spec_b,budget,games,wins,draws,losses,win_rate,ci_lo,ci_hi,nodes_a,nodes_b,ms_a,ms_b
+vs-random,`mcts:1000` vs `random`,mcts:1000,random,native,384,382,0,2,0.9948,0.9812,0.9986,12221.7599,0.0000,2011.7143,0.0586
+vs-greedy,`mcts:1000` vs `greedy`,mcts:1000,greedy,native,384,67,0,317,0.1745,0.1398,0.2156,12418.9143,166.2190,2003.9078,2.0680
+playouts,"`mcts:1000` vs `mcts:1000,uniform`",mcts:1000,"mcts:1000,uniform",native,384,332,0,52,0.8646,0.8267,0.8952,12103.6898,48539.6721,1788.1202,1485.4845
+equal-time,"`mcts:1000` vs `alphabeta:3`, 150 ms/move",mcts:1000,alphabeta:3,150 ms/move,384,0,0,384,0.0000,0.0000,0.0099,873.8599,1702.2724,129.9488,118.3640
+equal-nodes,"`mcts:129` vs `alphabeta:3`, equal nodes",mcts:129,alphabeta:3,native,384,0,0,384,0.0000,0.0000,0.0099,1690.9362,1517.0648,241.1694,97.2423

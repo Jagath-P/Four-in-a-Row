@@ -515,6 +515,11 @@ def format_report(summary: list[dict], probes: list[dict], config: str,
                   f"prefer one move over another.")
         if beats:
             w = max(beats, key=lambda x: x["win_rate"])
+            # alpha-beta's own cost per move, taken from the equal-nodes block
+            # because that is the one match where it plays at its native depth
+            # rather than to a clock
+            native = by_key.get("equal-nodes") or by_key.get("vs-greedy")
+            ab_ms = native["ms_b"] if native and native["ms_b"] > 0 else None
             lines.append(
                 f"- **It can beat `greedy`, but not at a price worth paying.** "
                 f"{w['label'].split(' vs ')[0]} wins "
@@ -523,9 +528,10 @@ def format_report(summary: list[dict], probes: list[dict], config: str,
                 f"{w['ms_a']:,.0f} ms/move against `greedy`'s "
                 f"{w['ms_b']:.0f} ms. That is the honest form of #10's second "
                 f"acceptance criterion: not met at 1000 iterations, met at "
-                f"{w['spec_a'].split(':')[1].split(',')[0]}, and at that point "
-                f"`alphabeta:3` is still better and still "
-                f"{w['ms_a'] / max(1.0, 131.8):.0f}x faster.")
+                f"{w['spec_a'].split(':')[1].split(',')[0]}"
+                + (f", and at that point `{AB_SPEC}` is still stronger and "
+                   f"still {w['ms_a'] / ab_ms:.0f}x cheaper per move "
+                   f"({ab_ms:.0f} ms at its native depth)." if ab_ms else "."))
         else:
             lines.append(
                 f"- **No cell beats `greedy` at 95% confidence**, the best "

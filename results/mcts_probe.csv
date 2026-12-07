@@ -1,0 +1,4 @@
+agent,positions,iterations,nodes,time_s,tree_size,mean_playout_depth,cap_rate
+mcts biased,24,1000.0000,11880.9583,0.7893,1001.0000,11.8800,0.0000
+mcts uniform,24,1000.0000,31236.4583,0.3664,1001.0000,31.2355,0.0000
+alphabeta:3,24,0.0000,5641.1667,0.1725,0.0000,0.0000,0.0000
