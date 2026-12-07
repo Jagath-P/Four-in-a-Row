@@ -20,7 +20,7 @@ on the board or in your hand.
 
 ```bash
 pip install -r requirements.txt
-pytest                               # 214 tests
+pytest                               # 261 tests
 python -m v2.web.app                 # then open http://localhost:5000
 ```
 
@@ -32,6 +32,9 @@ python -m v2.experiments.exp_search    --config small --positions 200  # Table B
 python -m v2.experiments.exp_eval      --config small --games 384   # Table C
 python -m v2.experiments.exp_fairness  --agent greedy --games 384   # Table D
 python -m v2.experiments.exp_snowball  --from-csv results/ladder.csv
+python -m v2.experiments.exp_mcts      --config small --games 384   # MCTS
+python -m v2.experiments.exp_length    --games 384                  # turn cap
+python -m v2.experiments.exp_pie       --games 384                  # pie rule
 ```
 
 Every one of those writes its CSV and figures into [`results/`](results/) and
@@ -85,34 +88,43 @@ per cell affordable everywhere.
 
 ## What the AI does
 
-Six agents, all behind one `Agent` interface (`choose(state, budget) -> Move`):
+Seven agents, all behind one `Agent` interface (`choose(state, budget) -> Move`):
 
 | Agent | Elo | What it is |
 |---|---:|---|
-| `alphabeta:4` | +1705 | iterative deepening, transposition table, move ordering, candidate filter, beam |
-| `alphabeta:3` | +1614 | the same, three plies |
-| `alphabeta:2` | +1425 | the same, two plies |
-| `minimax:2` | +1422 | plain negamax, no pruning — the ablation baseline |
-| `greedy` | +1288 | one ply, the eval only |
+| `alphabeta:4` | +1923 | iterative deepening, transposition table, move ordering, candidate filter, beam |
+| `alphabeta:3` | +1830 | the same, three plies |
+| `alphabeta:2` | +1645 | the same, two plies |
+| `minimax:2` | +1640 | plain negamax, no pruning — the ablation baseline |
+| `greedy` | +1499 | one ply, the eval only |
+| `mcts:1000` | +1214 | UCT, eval-biased playouts — the only agent not built on the eval |
 | `random` | 0 | the anchor |
 
-Elo is from [Table A](results/table_a.md), 5,754 games, 95% bootstrap CIs.
+Elo is from [Table A](results/table_a.md), 8,058 games, 95% bootstrap CIs.
 
 The headline result is the pair in the middle: **`minimax:2` and
-`alphabeta:2` are statistically tied on playing strength** (+1422 vs +1425,
-50.1% head to head) **and 11.6x apart in time** (322 ms/move against 28 ms).
+`alphabeta:2` are statistically tied on playing strength** (+1640 vs +1645,
+50.1% head to head) **and 11.6x apart in time** (314 ms/move against 27 ms).
 Alpha-beta does not play better than minimax; it plays the same move sooner,
 and the depth that buys is where the strength comes from.
+
+The other row to read is `mcts:1000`. It is the most expensive agent here —
+1,985 ms/move — and it finishes 285 Elo *below* one ply of the eval. It is also
+the only agent whose strength is not inherited from `evaluate()`, which is what
+makes it worth keeping: see [results/mcts.md](results/mcts.md).
 
 ## Results
 
 | | What it shows | |
 |---|---|---|
-| A | Elo ladder, random → greedy → minimax → alpha-beta, with CIs | [table_a.md](results/table_a.md) |
+| A | Elo ladder, random → greedy → MCTS → minimax → alpha-beta, with CIs | [table_a.md](results/table_a.md) |
 | B | What each search feature bought: nodes, time, branching factor | [table_b.md](results/table_b.md) |
 | C | What each eval component bought | [table_c.md](results/table_c.md) |
 | D | Is the game fair: P1 win rate across openings and configs | [table_d.md](results/table_d.md) |
 | | Does scoring first predict winning | [snowball.md](results/snowball.md) |
+| | UCT at equal time and equal nodes, and what biased playouts cost | [mcts.md](results/mcts.md) |
+| | Game length, and whether the turn cap M was the right guess | [game_length.md](results/game_length.md) |
+| | The pie rule, once an agent could actually elect the swap | [pie.md](results/pie.md) |
 
 The write-up is [**docs/REPORT.md**](docs/REPORT.md).
 

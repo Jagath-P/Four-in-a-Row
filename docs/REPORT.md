@@ -94,7 +94,7 @@ Two representation decisions did real work:
 
 ## 4. The agents
 
-All six sit behind one interface, `choose(state, budget) -> Move`, so the arena
+All seven sit behind one interface, `choose(state, budget) -> Move`, so the arena
 does not know what it is running.
 
 `alphabeta.py` is negamax with alpha-beta, iterative deepening, a
@@ -139,38 +139,62 @@ table, and it is measured balanced on its own terms: 50.3% P1 (45.3-55.2).
 
 ### 5.1 Table A — the Elo ladder
 
-5,754 games, every pairing, Elo anchored at `random = 0`, 95% bootstrap CIs.
+8,058 games, every pairing, Elo anchored at `random = 0`, 95% bootstrap CIs.
 Full table in [`results/table_a.md`](../results/table_a.md), figure in
 `results/table_a.png`.
 
 | Agent | Elo | 95% CI | vs `greedy` | nodes/move | ms/move |
 |:---|---:|:---|:---|---:|---:|
-| `alphabeta:4` | +1705 | +1680 to +1729 | 90.5% (87-93%) | 7,089 | 510.2 |
-| `alphabeta:3` | +1614 | +1592 to +1637 | 84.6% (81-88%) | 1,992 | 131.8 |
-| `alphabeta:2` | +1425 | +1409 to +1445 | 69.0% (64-73%) | 470 | 27.8 |
-| `minimax:2` | +1422 | +1406 to +1440 | 71.4% (67-76%) | 8,238 | 322.4 |
-| `greedy` | +1288 | +1275 to +1302 | — | 218 | 2.1 |
+| `alphabeta:4` | +1923 | +1891 to +1958 | 90.5% (87-93%) | 6,629 | 484.0 |
+| `alphabeta:3` | +1830 | +1797 to +1864 | 84.6% (81-88%) | 1,930 | 129.8 |
+| `alphabeta:2` | +1645 | +1616 to +1674 | 69.0% (64-73%) | 458 | 27.1 |
+| `minimax:2` | +1640 | +1611 to +1668 | 71.4% (67-76%) | 8,014 | 314.3 |
+| `greedy` | +1499 | +1473 to +1528 | — | 209 | 2.1 |
+| `mcts:1000` | +1214 | +1197 to +1228 | 19.0% (15-23%) | 12,527 | 1,985.0 |
 | `random` | 0 | — | 0.0% (0-1%) | 0 | 0.1 |
+
+**These ratings are about 210 points higher than the six-agent version of this
+table, and the reason is worth stating** because it looks like a bug and is
+not. Elo is fitted, not accumulated: with only the six original agents, the
+`random`-to-`greedy` gap was pinned by a 100%-0% result, which has no finite
+maximum-likelihood distance and was held down by the prior in `fit_elo`.
+`mcts:1000` interpolates that gap — it beats `random` 100% but loses to
+`greedy` 81% — so the fit now has real information where it previously had a
+regularised guess, and the whole ladder above `random` moves up together. Every
+*difference* between the original rungs is unchanged inside a few points:
+`alphabeta:3` over `alphabeta:2` was +189 and is +185, `alphabeta:4` over
+`alphabeta:3` was +91 and is +93. An Elo number is only ever a position in a
+population, and this is what that means in practice.
 
 The ladder is monotonic and every rung is separated with non-overlapping
 intervals, except one pair — and that pair is the point:
 
 > **`minimax:2` and `alphabeta:2` are statistically tied on playing strength
-> and 11.6x apart in time.** +1422 against +1425, with overlapping CIs and a
+> and 11.6x apart in time.** +1640 against +1645, with overlapping CIs and a
 > 50.1% (45-55%) head-to-head record over 384 games. They search the same tree
-> to the same depth and return the same move. Alpha-beta visits 470 nodes to
-> minimax's 8,238 — 17.5x fewer — and takes 28 ms against 322 ms.
+> to the same depth and return the same move. Alpha-beta visits 458 nodes to
+> minimax's 8,014 — 17.5x fewer — and takes 27 ms against 314 ms.
 
 This is worth stating carefully because it is easy to muddle. **Alpha-beta does
 not play better than minimax. It plays the same move sooner.** The strength
-comes from spending the saved time on depth: `alphabeta:3` is +189 Elo over
-`alphabeta:2`, and `alphabeta:4` another +91. Pruning buys depth; depth buys
+comes from spending the saved time on depth: `alphabeta:3` is +185 Elo over
+`alphabeta:2`, and `alphabeta:4` another +93. Pruning buys depth; depth buys
 strength. The 2-ply row is the control that proves the first half, and Table B
 measures where the savings come from.
 
-`greedy` at +1288 over `random` is the largest single jump in the table, which
-says the eval alone — one ply, no search — carries most of the distance from
-nothing to competent. Search adds another 417 Elo on top of that.
+**The eval carries more of the ladder than the search does.** `greedy` is one
+ply and no search, and it is +1499 over `random`; every search feature in the
+repo stacked on top of it adds +424 more. That split is the honest summary of
+where this project's playing strength comes from, and it is why Table C — which
+takes the eval apart — matters more to the report than Table B.
+
+`mcts:1000` is the row to read next to it. It is the only agent here that does
+not inherit the eval, it is the **most expensive agent in the table** at 1,985
+ms/move and 12,527 nodes/move, and it finishes 285 Elo *below* the one-ply eval
+maximiser. §5.6 takes that apart; the short version is that the branching
+factor starves the playouts of signal, and fixing it means putting `evaluate()`
+back inside MCTS and giving up the eval-independence that was the reason to
+build it.
 
 `minimax:3` is deliberately absent. It returns identical root values to
 `alphabeta:3` (asserted on 90 positions in `test_minimax.py`), so it is the
@@ -330,13 +354,21 @@ we cannot show it does the job it was put there to do, and the honest version
 of this report says so rather than asserting the design works.
 
 **Table D cannot measure the pie rule at all**, and the 8.8 pp above should not
-be read as evidence about it. `legal_moves` never returns `SWAP`, so no search
-agent can elect the swap — only a purpose-built test bot does — and in a mirror
-match exchanging two identical agents is a no-op regardless. Since
+be read as evidence about it. `legal_moves` never returned `SWAP`, so no search
+agent could elect the swap — only a purpose-built test bot did — and in a
+mirror match exchanging two identical agents is a no-op regardless. Since
 `Opening.PIE` shares `ALTERNATE`'s placement schedule, the pie cells are
-alternate cells under another name. Filed as issue #31. This is the exact shape
-of a silently-wrong number: 384 games a cell, tight intervals, and a conclusion
-about a rule nothing exercised.
+alternate cells under another name. This is the exact shape of a silently-wrong
+number: 384 games a cell, tight intervals, and a conclusion about a rule
+nothing exercised.
+
+It was filed as issue #31 and has since been fixed and measured — the swap is
+now a decision the referee asks the agent for, and §5.8 has the result. The
+pie row of this table is **not** re-run under the fix: Table D's grid is 55
+cells and re-running it was not affordable tonight, and more importantly the
+P1 win rate is the wrong statistic for the pie rule however many games back it
+(§5.8 explains why). The row stays as it is, labelled, and §5.8 is where the
+pie rule is actually answered.
 
 **The occupancy sweep is what justifies the shipped default**, and it does so
 on draws rather than on fairness:
@@ -412,6 +444,207 @@ remove playing time — a bonus drop for the player behind on score is the
 proposal, filed as issue #30 and **deliberately not implemented**: it is a rule
 change, and making it after the tables were run would invalidate all of them.
 
+### 5.6 MCTS — separating "our search is good" from "our eval is good"
+
+Everything above this point has one weakness in common: `greedy`, `minimax`,
+and every `alphabeta` row share the same `evaluate()`. When alpha-beta beats
+greedy, that is a claim about search — but the eval is inside both sides of it,
+so the report cannot say how much of the ladder is search and how much is the
+eval doing the work twice. MCTS with uniform random playouts calls `evaluate()`
+zero times. That is the only agent here whose strength is not inherited, and it
+is why #10 was worth doing even as the last thing in.
+
+Full table in [`results/mcts.md`](../results/mcts.md), figure
+`results/mcts.png`, raw games in `results/mcts_games.csv`.
+
+| Match | MCTS score | 95% CI | nodes/move, MCTS / opponent |
+|---|---:|:---|---:|
+| `mcts:1000` vs `random` | **99.5%** | 98-100% | 12,222 / 0 |
+| `mcts:1000` vs `greedy` | **17.4%** | 14-22% | 12,419 / 166 |
+| `mcts:1000` vs `mcts:1000,uniform` | **86.5%** | 83-90% | 12,104 / 48,540 |
+| `mcts:1000` vs `alphabeta:3`, equal time | **0.0%** | 0-1% | 874 / 1,702 |
+| `mcts:129` vs `alphabeta:3`, equal nodes | **0.0%** | 0-1% | 1,691 / 1,517 |
+
+**Uniform playouts do not work here, and the number says why.** The
+eval-independent agent is the one we wanted and it loses 13.5% to the otherwise
+identical eval-biased agent over 384 games — the same tree, the same constant,
+the same budget, differing only in how a playout picks its moves. The mechanism
+is in the playout lengths: a biased playout runs 11.9 plies and a uniform one
+31.2. Uniform play almost never completes a line, so the game runs to the turn
+cap and is decided on points nobody scored deliberately; the result comes back
+near a coin flip regardless of the position the playout started from, and a
+tree whose leaves are coin flips has nothing to learn. Fixing it means sampling
+playout moves by a one-ply cell score — at which point `evaluate()` is back
+inside MCTS and the question it was brought in to answer is no longer being
+asked. **That trade is the finding, not a failure to get MCTS working.**
+
+**At equal nodes alpha-beta wins every single game.** This is the comparison we
+had not expected to be so one-sided. Both searches are allowed the same number
+of `apply()` calls — 1,691 against 1,517, calibrated from a 32-game
+native-budget match and reported as achieved so the claim can be checked — and
+alpha-beta takes 384 of 384. A node spent on an exact minimax value with a
+transposition table behind it is worth far more here than a node spent on one
+ply of one sampled game. The equal-time match is the same story with the
+clock-rate difference included: MCTS manages *fewer* nodes per second than
+alpha-beta (874/move against 1,702 in 150 ms), because biasing a playout costs
+a per-ply scan over the window table.
+
+**It is short of playouts, not short of tuning**, and the sweep separates
+those. Against `greedy`, the score climbs 17.4% → 43.0% → 75.0% at 1,000,
+3,000 and 8,000 iterations. So #10's second acceptance criterion — *beats
+Greedy at 1000 iterations* — is **not met**, and the honest version of the
+result is that it takes about eight times the iterations and 13.2 seconds a
+move to get there, against `greedy`'s 2 milliseconds and `alphabeta:3`'s 130.
+The exploration constant matters more than the textbook suggests, and the sweep
+has a clear interior optimum:
+
+| `c` | sqrt(2) | 0.7 | **0.35** | 0.15 | 0.05 |
+|---|---:|---:|---:|---:|---:|
+| score vs `greedy` | 13.3% | 26.6% | **39.1%** | 36.7% | 30.5% |
+
+`c = sqrt(2)` is correct for UCB1 on rewards in [0, 1] and is the **worst**
+value tested, because the exploration term it produces is about 4 while the
+entire value range is 1 — it spreads a small budget evenly across a very wide
+root instead of committing to anything. The peak at 0.35 is +25.8 pp above it
+on a disjoint interval, and the fall-off at 0.05 confirms it is a real optimum
+rather than a sweep that stopped too early: exploration still buys something,
+just a twelfth as much as the theory prescribes. The shipped default stays at
+`sqrt(2)` so that the Table A rung is the textbook agent rather than a
+hand-tuned one, and this table is what says that choice costs 26 points of win
+rate against `greedy`.
+
+One implementation note that is a result in itself. Plain UCT **throws away
+wins it can already see** at this branching factor: with ~160 root moves and
+1,000 iterations each root child gets about five visits, and a proven win
+scored 1.0 three times loses the visit-count argmax to noise. `mcts.py`
+therefore takes a winning child immediately — the one-ply case of Winands'
+MCTS-Solver — which is one comparison and removes the most embarrassing blunder
+a live demo can produce. The playout depth cap, added as a safety net because
+the turn cap M already guarantees termination, fired in **0.0%** of playouts,
+which is the confirmation that the turn cap does its job.
+
+### 5.7 Game length, and whether `M = 50` was a good guess
+
+`M` was picked by eye and it controls two things at once: how often a game ends
+in an anticlimactic cap-out instead of on points, and how long every other
+experiment in this repo takes to run. #17 sweeps it over
+{20, 30, 50, 80, 150}, per config and **per move rule** — the move rule is a
+dimension here and not a detail, because §5.4 already found 29.9% of one-step
+games ending at the cap against 0.3% under teleport, a hundredfold difference
+in exactly the quantity being measured.
+
+The issue asked for this "by replaying with `M` in {...}", and that is not
+sound: `M` is in the Zobrist key precisely because the same board is a
+different position depending on how many turns remain, so a game recorded at
+`M = 50` is not the game the same agents would have played at `M = 20` — and
+near the cap, which is where this measurement lives, is exactly where they
+would have diverged. Each `M` is played out instead. Full results in
+[`results/game_length.md`](../results/game_length.md).
+
+| `small`, `greedy` | M | Plies mean/med/p90/max | Ended at cap | Draws | First point at ply |
+|---|---:|---:|---:|---:|---:|
+| `teleport` | 20 | 21.8 / 21 / 25 / 39 | **0.0%** (0-1%) | 0.0% | 17.3 |
+| `teleport` | 50 | 21.9 / 21 / 25 / 41 | **0.0%** (0-1%) | 0.0% | 17.3 |
+| `one_step` | 20 | 25.0 / 22 / 34 / 56 | **2.3%** (1-4%) | 2.3% | 19.4 |
+| `one_step` | 50 | 25.9 / 22 / 32 / 116 | **1.6%** (1-3%) | 1.6% | 19.4 |
+
+**On `small` the turn cap does not bind at all, at any `M` tested.** Teleport
+never reaches it in 1,536 games across four values of `M`, and one-step reaches
+it in 1-2%, against the 10% target. The recommendation is therefore `M = 20`
+for both move rules — the smallest value tested — and SMALL already ships
+`M = 30`, so the preset every experiment in this repo runs on has more headroom
+than it needs and none of those numbers is contaminated by the clock.
+
+The margin is not close. **Phase 2 uses 3.2 turns per player under teleport and
+4.8 under one-step**, against the 20 the smallest cap allows — the cap is a
+factor of four away from mattering, which is why the cap-rate column barely
+moves as `M` quadruples.
+
+The other half of the question is more interesting than the cap. **The first
+point is scored at ply 17.3 of a 21.8-ply game**: roughly 80% of a game is
+positioning and the scoring phase, once it starts, resolves almost immediately.
+That is a design observation rather than a bug, but it is the reason the turn
+cap was never going to bind here — games end because someone scores `S` points
+in quick succession, not because they run long.
+
+**This does not clear `M = 50` for the shipped config, and the gap is ours
+rather than the experiment's.** The `standard` arm of this sweep and the
+`M = 150` column were cut for run time, so #17 as committed speaks only to
+`small` at 6x6. `M = 50` is STANDARD's *own* default, and the one piece of
+evidence that touches it points the other way: §5.4 measured 29.9% of one-step
+games ending at the cap at 8x8 density, which is three times the target. The
+recommendation above must not be read across to 8x8, and the shipped default in
+RULES.md is deliberately left at 50 rather than changed on the strength of a
+6x6 measurement. Running `--configs standard --m-values 20,30,50,80,150` is the
+missing cell and it is one command.
+
+### 5.8 The pie rule, once an agent could actually take it
+
+§5.4's `pie` row did not measure the pie rule, and the report says so there.
+#31 is the bug report: `legal_moves` never returned SWAP, so no agent could
+elect it — the only thing that ever took it was the random opening rolling it
+out of the legal-move list in about 1 game in 36 — and in a mirror match,
+exchanging two identical agents is a no-op by construction. The `pie` row was
+the `alternate` row, measured twice.
+
+The swap is now a decision rather than a move: the referee asks the agent
+through `wants_swap`, never the dice, and offers it exactly once.
+Keeping it out of `legal_moves` is deliberate and not a shortcut — the swap
+exchanges which *agent* sits on which side, which is not a property of
+`GameState` at all, so `apply()` cannot perform it and no search can model it.
+
+The quantity that answers the question is **not** the P1 win rate. With
+identical agents the swap cannot move the distribution over sides, and that is
+the truth rather than an artifact: with identical players the pie rule changes
+nothing about who wins from side 1, only who ends up there. So the measurement
+is `P(the agent that made the first placement wins)`, scored wherever the swap
+left it sitting, with seat-conditioned rates for asymmetric pairings. Full
+results in [`results/pie.md`](../results/pie.md); 384 games a cell.
+
+**The swap is now reached by decision.** It is elected in 44-47% of pie games
+with a randomised opening — the first placement is central about half the time,
+and the policy takes it when it is — and in 100% when the agents choose their
+own opening placement, because both of them place centrally every time. The
+old figure was about 3%, all of it the dice.
+
+**The harness check passes.** Across all three mirror pairings, P(side 1 wins)
+moves by at most 3.9 pp between `alternate` and `pie`. It must not move, and
+the fact that it does not is what licenses reading the rest of the table.
+
+**With agent strength held fixed, the right to choose a side is worth about 19
+percentage points.** This is the asymmetric measurement #31 asked for, at 3
+random opening plies, `alphabeta:2` against `greedy`:
+
+| | A as placer | A as chooser | gap |
+|---|---:|---:|---:|
+| `alternate` | 67.7% (61-74%) | 67.2% (60-73%) | **−0.5 pp** |
+| `pie` | 60.4% (53-67%) | 78.6% (72-84%) | **+18.2 pp** |
+
+Under `alternate` the seat is worth nothing to `alphabeta:2` — it wins about
+67% from either side, as a stronger agent should. Under `pie` the same agent
+gains 11 points when it holds the swap and loses 7 when it has to place, and
+the **+18.8 pp** difference between those gaps is the pie rule's effect with
+strength controlled for.
+
+**So the pie rule does not neutralise the first-player advantage here — it
+replaces it with a chooser advantage.** That is the opposite of what the rule
+was adopted for. The mechanism is visible in the mirror rows: P(placer wins)
+falls from 51.8% to 45.8% (`greedy`) and 49.3% to 43.2% (`alphabeta:2`) — about
+6 points in both, consistent in direction though each is individually close to
+noise. On `small` with a randomised opening, plain `alternate` is already
+balanced at 49-52% P1, so there is no first-mover advantage left to cancel, and
+the swap simply hands an edge to whoever is offered it. A rule that equalises a
+lopsided game can make a balanced one worse, and this is a measured instance.
+
+One caveat the table carries and the generator now prints: the
+**0-random-ply** rows are not fairness measurements. With no random opening
+these agents play nearly the same game every time — a seeded tie-break is the
+only variation — and the side rates run to 15.8% and 100.0%, which is one game
+repeated rather than a sample of 384. That block exists because it is the only
+regime where the first placement is the placer's *own choice*, which is what
+the pie rule is a claim about; every fairness number above is taken from the
+3-ply block.
+
 ## 6. What we found
 
 Ordered by how much we did not expect it.
@@ -424,9 +657,13 @@ Ordered by how much we did not expect it.
    teleport and 74.0% under one-step, and shrinking the target score makes it
    worse. The scoring loop that is the novel part of the design is also its
    main flaw.
-3. **1-2-2 does not cancel P1's advantage.** It carries 8.4 pp of mean bias
-   against plain alternation's 6.9 pp. The opening was adopted from Connect6
-   for exactly this job and we cannot show it does it.
+3. **Neither balancing opening we borrowed does its job.** 1-2-2 carries 8.4 pp
+   of mean bias against plain alternation's 6.9 pp, so the opening taken from
+   Connect6 for exactly this purpose is, on this evidence, slightly worse than
+   doing nothing. The pie rule is worse still once it is actually measured, and
+   in a more interesting way — see finding 12. Table D's `pie` figure of 8.8 pp
+   is not evidence either way, because nothing in that table exercised the
+   swap (§5.4).
 4. **The eval is mostly one term.** Removing the score differential costs 912
    Elo; removing any of double threat, gap reachability or reserve value costs
    nothing measurable. We shipped three terms we cannot justify from play.
@@ -445,31 +682,68 @@ Ordered by how much we did not expect it.
    of one-step games end on the turn cap against 0.3% under teleport. The
    target is under 10%, so `M = 50` is far too tight for one-step movement -
    which is the real argument for shipping teleport.
-9. **MCTS was cut.** It is the one agent that needs no eval, so it would have
-   separated "our search is good" from "our eval is good" — two claims this
-   report currently cannot tell apart. It was scoped as P2 and the three days
-   ran out. The reasoning for why uniform playouts would have failed here is
-   in §7.
+9. **The eval-free agent cannot be made to work without the eval.** MCTS was
+   brought in because uniform playouts call `evaluate()` zero times, which is
+   the only way to separate "our search is good" from "our eval is good". The
+   eval-independent version loses 13.5% to the otherwise identical
+   eval-biased one over 384 games, and the only fix puts the eval back inside
+   the playout policy. We can say what alpha-beta's search is worth on top of
+   our eval; we still cannot say what it would be worth without it, and now we
+   know that is a property of the game and not of the schedule (§5.6).
+10. **A node of exact search is worth far more than a node of sampling here.**
+    Given the same number of `apply()` calls, `alphabeta:3` beat `mcts:129`
+    **384 games to 0**. We expected MCTS to lose on time and to be competitive
+    on nodes; it is not competitive on either. Phase 2's branching factor is
+    the reason both ways: it starves the playout of signal and it is exactly
+    what the candidate filter and the transposition table are built to absorb.
+11. **The textbook UCT constant is the worst one we tested.** `c = sqrt(2)` is
+    the correct UCB1 value for rewards in [0, 1] and scores 13.3% against
+    `greedy`, where `c = 0.35` scores 39.1% on a disjoint interval. At ~160
+    root moves an exploration term of 4 against a value range of 1 spreads a
+    small budget evenly instead of committing. A theoretically-justified
+    constant is not a tuned one.
+12. **The pie rule makes this game less fair, not more.** With agent strength
+    held fixed, the right to choose a side is worth **+18.8 pp** of win rate
+    (§5.8), where under plain alternation the seat is worth −0.5 pp. The rule
+    was adopted from Hex and Twixt to cancel a first-move advantage, and on
+    `small` there is no longer one to cancel — `alternate` already sits at
+    49-52% — so all it does is hand an edge to whoever is offered the swap.
+    A rule that equalises a lopsided game can unbalance a level one.
+13. **The turn cap was never the binding constraint on `small`.** `M` was a
+    guess and it turns out not to matter at 6x6: teleport reaches the cap in
+    0 of 1,536 games across four values of `M`, one-step in 1-2%, against a
+    10% target. The first point lands at ply 17 of a 22-ply game, so these
+    games end by someone scoring quickly, not by running long. Whether the
+    same holds at 8x8 is untested (§5.7).
 
 ## 7. Limitations and future work
 
-**What is not finished.** MCTS (#10) is a stub, and `exp_length.py` (#17), the
-turn-cap sanity check, is unimplemented — so `M = 50` remains a guess that
-Table D's cap-hit column only partly validates. Table D's grid is measured with
-`greedy` on both sides rather than `alphabeta:3`, because 55 cells x 384 games
-at depth 3 across five board sizes was days of CPU. Repeating the `8x8` row
-with `alphabeta:2`, as a check that the conclusion does not depend on agent
-strength, was started and did not finish in the time available - so Table D
-rests on a single agent strength and §5.4 says so.
+**What is not finished.** Table D's grid is measured with `greedy` on both
+sides rather than `alphabeta:3`, because 55 cells x 384 games at depth 3 across
+five board sizes was days of CPU. Repeating the `8x8` row with `alphabeta:2`,
+as a check that the conclusion does not depend on agent strength, was started
+and did not finish in the time available - so Table D rests on a single agent
+strength and §5.4 says so.
 
-**Uniform MCTS playouts would not work here, and that is worth writing down**
-even though we did not get to measure it. With ~440 legal moves in phase 2,
-random play almost never completes a line, so a uniform playout returns a
-near-random result and the tree learns nothing. The fix is to bias playouts by
-sampling the top-k moves by eval — at which point MCTS is no longer
-eval-independent and stops answering the question it was brought in for. That
-tension is the interesting part and we would rather report it than pretend the
-cut was arbitrary.
+**The catch-up mechanism from #30 is not implemented**, and that is a decision
+rather than an omission. §5.5 is the clearest negative result in the report and
+#30 is the rule change it argues for, but changing a rule after the tables were
+run would invalidate all of them. It is specified, it is filed, and it is the
+first thing a v3 should do.
+
+**MCTS ships on the textbook constant rather than the measured best one.** The
+sweep found an interior optimum at `c = 0.35`, 26 points of win rate above
+`sqrt(2)`, and the shipped default is still `sqrt(2)` — so the Table A rung is
+the textbook agent and not a hand-tuned one, which keeps the ladder honest at
+the cost of understating what UCT can do here. Retuning it and re-running the
+six MCTS pairings is about 80 minutes and is the cheapest outstanding
+improvement in the repo.
+
+The real next step is the one remedy for a wide root we did not implement:
+**progressive widening or RAVE**, which share statistics across moves and need
+no extra eval. That is the only avenue that might buy strength back without
+re-importing `evaluate()` and giving up the independence that was the entire
+point of building MCTS (§5.6).
 
 **Self-play weight tuning** is the obvious next step and the one Table C most
 clearly asks for. Three terms are unjustified and one weight has an
@@ -502,11 +776,14 @@ pip install -r requirements.txt
 pytest                                        # the whole suite
 pytest --fuzz-games 50000                     # heavy invariant run
 
-python -m v2.experiments.exp_ladder   --config small --games 384
-python -m v2.experiments.exp_search   --config small --positions 200
-python -m v2.experiments.exp_eval     --config small --games 384
-python -m v2.experiments.exp_fairness --agent greedy --games 384
+python -m v2.experiments.exp_ladder   --config small --games 384   # Table A
+python -m v2.experiments.exp_search   --config small --positions 200  # Table B
+python -m v2.experiments.exp_eval     --config small --games 384   # Table C
+python -m v2.experiments.exp_fairness --agent greedy --games 384   # Table D
 python -m v2.experiments.exp_snowball --from-csv results/ladder.csv
+python -m v2.experiments.exp_mcts     --config small --games 384   # 5.6
+python -m v2.experiments.exp_length   --games 384                  # 5.7
+python -m v2.experiments.exp_pie      --games 384                  # 5.8
 ```
 
 Each writes a CSV and figures into `results/` and renders its own markdown
