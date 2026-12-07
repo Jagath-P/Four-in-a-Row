@@ -1,8 +1,8 @@
 """#31: the pie-rule measurement."""
 from pathlib import Path
 
-from v2.experiments.exp_pie import (_placer_side, format_report, main,
-                                    summarise)
+from v2.experiments.exp_pie import (_a_side, _placer_side, format_report,
+                                    main, summarise)
 
 
 def _row(**kw) -> dict:
@@ -41,6 +41,32 @@ def test_draws_count_half_to_each_seat():
     assert cell["p1_win_rate"] == 0.5
     assert cell["placer_win_rate"] == 0.5
     assert cell["pct_draw"] == 1.0
+
+
+def test_the_seat_split_follows_the_swap():
+    """A is seated by `a_was_p1`, but a taken swap moves it to the other side.
+    Scoring A against its initial seat reports the side-1 win rate under A's
+    name - it showed up as the stronger agent winning 0% of the games it
+    placed in."""
+    assert _a_side(_row(a_was_p1=1, swapped=0)) == "1"
+    assert _a_side(_row(a_was_p1=1, swapped=1)) == "2"
+    assert _a_side(_row(a_was_p1=0, swapped=0)) == "2"
+    assert _a_side(_row(a_was_p1=0, swapped=1)) == "1"
+
+
+def test_a_strong_agent_that_always_wins_reads_as_winning_from_either_seat():
+    """The regression this pins: `alphabeta:2` beat `greedy` from whichever
+    side the swap left it on, and the table said it won 0% as the placer."""
+    rows = []
+    for i in range(8):
+        a_p1 = i % 2 == 0
+        # the swap always fires, so A ends on the side opposite its seat
+        a_final = "2" if a_p1 else "1"
+        rows.append(_row(spec_a="alphabeta:2", spec_b="greedy",
+                         a_was_p1=int(a_p1), swapped=1, winner=a_final))
+    cell = summarise(rows)[0]
+    assert cell["a_as_placer"] == 1.0
+    assert cell["a_as_chooser"] == 1.0
 
 
 def test_a_cells_seat_split_separates_the_agent_from_the_side():

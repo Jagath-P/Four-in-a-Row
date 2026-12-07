@@ -188,6 +188,10 @@ def _score(winner: str, side: str) -> float:
     return 1.0 if winner == side else 0.5 if winner == "0" else 0.0
 
 
+def _other(side: str) -> str:
+    return "2" if side == "1" else "1"
+
+
 def _placer_side(row: dict) -> str:
     """Which side the agent that made the first placement ended up on.
 
@@ -196,6 +200,19 @@ def _placer_side(row: dict) -> str:
     whole measurement.
     """
     return "2" if int(row["swapped"]) else "1"
+
+
+def _a_side(row: dict) -> str:
+    """Which side spec A ended up on.
+
+    The swap has to be followed here too, and forgetting it is not a small
+    error: A is seated by `a_was_p1` but a taken swap moves it to the other
+    side, so scoring A against its *initial* seat reports the side-1 win rate
+    under A's name. It shows up as the stronger agent winning 0% of the games
+    it placed in, which is how this was caught.
+    """
+    side = "1" if int(row["a_was_p1"]) else "2"
+    return _other(side) if int(row["swapped"]) else side
 
 
 def _rate(rows: list[dict], side_of) -> tuple[float, float, float, int]:
@@ -226,13 +243,15 @@ def summarise(rows: list[dict]) -> list[dict]:
 
         p1, p1_lo, p1_hi, _ = _rate(g, lambda r: "1")
         pl, pl_lo, pl_hi, _ = _rate(g, _placer_side)
-        # A's own win rate, split by the seat it took. For a mirror pairing
-        # these are the placer and chooser rates again; for an asymmetric one
-        # they are the only way to tell the agent apart from the seat.
-        a_side = lambda r: "1" if int(r["a_was_p1"]) else "2"
-        ap, ap_lo, ap_hi, _ = _rate([r for r in g if int(r["a_was_p1"])], a_side)
+        # A's own win rate, split by the seat it started in. For a mirror
+        # pairing these are the placer and chooser rates again; for an
+        # asymmetric one they are the only way to tell the agent apart from the
+        # seat. `a_was_p1` is the seat A *placed* from, so the two groups are
+        # "A placed" and "A was offered the swap" - and `_a_side` then follows
+        # the swap to work out where A actually finished.
+        ap, ap_lo, ap_hi, _ = _rate([r for r in g if int(r["a_was_p1"])], _a_side)
         ac, ac_lo, ac_hi, _ = _rate([r for r in g if not int(r["a_was_p1"])],
-                                    a_side)
+                                    _a_side)
         out.append({
             "config_name": g[0]["config_name"],
             "opening": opening,
@@ -368,6 +387,19 @@ def format_report(summary: list[dict], config: str) -> str:
             f"games. Before #31 it was about 3%, and each of those was the "
             f"random opening rolling SWAP out of the legal list by accident "
             f"rather than an agent choosing it.")
+        skew = max(abs(r["p1_win_rate"] - 0.5) for r in byo.values())
+        if plies == 0 and skew > 0.25:
+            lines.append(
+                f"- **Read the side rates in this block with care.** With no "
+                f"random opening these agents play nearly the same game every "
+                f"time - a seeded tie-break is the only thing that varies - "
+                f"and one opening here sits {100 * skew:.0f} pp from even. "
+                f"That is closer to one game repeated 384 times than to a "
+                f"sample of 384, which is the failure docs/CONVENTIONS.md "
+                f"warns about. Take fairness numbers from the 3-random-ply "
+                f"block; this block is here because it is the only one where "
+                f"the first placement is the *placer's own choice*, which is "
+                f"what the pie rule is a claim about.")
         delta = 100 * (pie["placer_win_rate"] - base["placer_win_rate"])
         separated = (pie["placer_ci_hi"] < base["placer_ci_lo"]
                      or base["placer_ci_hi"] < pie["placer_ci_lo"])
