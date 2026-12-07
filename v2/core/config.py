@@ -91,12 +91,31 @@ class GameConfig:
 #: The config the game ships as. Experiments default to this.
 STANDARD = GameConfig()
 
-#: Demo preset: shortest possible game, for showing the whole arc in the
-#: presentation. NOT for experiments - S=1 means the first line wins outright,
-#: and since the 1-2-2 schedule ends on P1, NOT_LAST hands P2 the first phase-2
-#: move and therefore the game. Measured: P1 wins 12.8% (384 games,
-#: greedy v greedy). Use SMALL for cheap experiment cells instead.
+#: The shortest game the rules allow. NOT for experiments - S=1 means the first
+#: line wins outright, and since the 1-2-2 schedule ends on P1, NOT_LAST hands
+#: P2 the first phase-2 move and therefore the game. Measured: P1 wins 12.8%
+#: (384 games, greedy v greedy). Use SMALL for cheap experiment cells, and DEMO
+#: to present with - see below for why this one is the wrong preset to demo on.
 QUICK = GameConfig(N=6, K=4, P=6, S=1, M=30)
+
+#: What to run the presentation on.
+#:
+#: QUICK was the demo preset until the claim "shows the whole arc of a game"
+#: was checked against what S=1 actually does. At S=1 the first completed line
+#: wins outright, so the game ends *on* the clear and the audience never sees
+#: the cleared pieces come back as reserves and get redeployed - which is the
+#: one mechanic this game has that Gomoku does not, and the thing the deck
+#: spends the most time on. "Shortest possible game" turned out to mean "stops
+#: one beat before the interesting part". S=1 was also the most lopsided
+#: setting in the repo at 12.8% P1, so a human playing P1 in the demo loses
+#: almost regardless of how well they play.
+#:
+#: At S=2 two clears are needed, so the reserve loop runs in every game -
+#: measured 4.2 redeploys a game, 60 of 60 sampled - and P1 wins 40.4%
+#: (37.0-43.9, 768 games, greedy v greedy). Still P2-favoured for the same
+#: turn-order reason, which the demo should be run knowing rather than papered
+#: over by switching to an opening the game does not ship.
+DEMO = GameConfig(N=6, K=4, P=6, S=2, M=30)
 
 #: The cheap experiment config. Balanced and short: P1 wins 50.3%
 #: (45.3-55.2, 384 games, greedy v greedy), 21.7 plies average, no draws, the
@@ -105,6 +124,7 @@ QUICK = GameConfig(N=6, K=4, P=6, S=1, M=30)
 SMALL = GameConfig(N=6, K=4, P=8, S=2, M=30)
 
 PRESETS = {"standard": STANDARD, "small": SMALL, "quick": QUICK,
+           "demo": DEMO,
            "large": GameConfig(N=10, K=6, P=12, S=3, M=60)}
 
 #: Configs the experiments should use. QUICK is excluded deliberately.

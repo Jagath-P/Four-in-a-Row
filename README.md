@@ -68,7 +68,8 @@ and swept by the experiments but not what the game ships as.
 | | N | K | P | S | M | Use |
 |---|---|---|---|---|---|---|
 | **STANDARD** | 8 | 5 | 10 | 3 | 50 | the game |
-| **QUICK** | 6 | 4 | 6 | 1 | 30 | demo only |
+| **DEMO** | 6 | 4 | 6 | 2 | 30 | the presentation |
+| QUICK | 6 | 4 | 6 | 1 | 30 | shortest legal game |
 | SMALL | 6 | 4 | 8 | 2 | 30 | experiments |
 
 **Why 8x8 with 10 pieces each, with teleport moves**, is the shipped default.
@@ -80,11 +81,20 @@ of games and hits the turn cap in 0.3%, while one-step movement at the same
 density draws 24.5% and is decided by the turn cap in 29.9%. Teleport is the
 rule under which the game reliably reaches a real conclusion.
 
-QUICK is for the presentation, not for measurement: S=1 means the first line
-wins outright and P1 wins only 12.8% of the time. SMALL is the cheap
-experiment preset — balanced at 50.3% P1, ~22 plies a game, and about 70x
-faster than STANDARD at the same search depth, which is what makes 384 games
-per cell affordable everywhere.
+**DEMO is what to present on, and QUICK is not**, which took checking. QUICK
+is S=1, so the first completed line wins outright: the game ends *on* the clear
+and an audience never sees the cleared pieces come back as reserves and get
+redeployed — the one mechanic this game has that Gomoku does not, and the thing
+the deck spends the most time on. QUICK is also the most lopsided setting in
+the repo at 12.8% P1, so a human playing P1 loses almost regardless of skill.
+DEMO is the same board at S=2: the reserve loop runs in **every** game (4.2
+redeploys a game, 60/60 sampled), and P1 wins 40.4% (37.0-43.9, 768 games) —
+still P2-favoured, because 1-2-2 ends on P1 and `not-last` hands P2 the first
+phase-2 move, but no longer decided by that alone.
+
+SMALL is the cheap experiment preset — balanced at 50.3% P1, ~22 plies a game,
+and about 70x faster than STANDARD at the same search depth, which is what
+makes 384 games per cell affordable everywhere.
 
 ## What the AI does
 

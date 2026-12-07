@@ -71,13 +71,23 @@ implemented and the experiments deliberately sweep it, but it is not the game.
 | | N | K | P | S | M | Opening | Moves | Drops | Use |
 |---|---|---|---|---|---|---|---|---|---|
 | **STANDARD** | 8 | 5 | 10 | 3 | 50 | 1-2-2 | teleport | adjacent | the game |
-| **QUICK** | 6 | 4 | 6 | 1 | 30 | 1-2-2 | teleport | adjacent | demo only |
+| **DEMO** | 6 | 4 | 6 | 2 | 30 | 1-2-2 | teleport | adjacent | the presentation |
+| QUICK | 6 | 4 | 6 | 1 | 30 | 1-2-2 | teleport | adjacent | shortest legal game |
 | SMALL | 6 | 4 | 8 | 2 | 30 | 1-2-2 | teleport | adjacent | experiments |
 
-QUICK is for showing the whole arc of a game inside a presentation and is
-**not** for experiments: S=1 means the first line wins outright, and the 1-2-2
-schedule ends on P1, so `not-last` hands P2 the opening phase-2 move and with
-it the game. Measured, P1 wins 12.8% of QUICK games. SMALL is the cheap
+DEMO is what the presentation runs on, and QUICK is not, which took checking
+against the claim that QUICK "shows the whole arc of a game". At S=1 the first
+completed line wins outright, so the game ends on the clear and nobody ever
+sees the cleared pieces return as reserves and get redeployed - the one
+mechanic this game has that others do not. S=1 is also the most lopsided
+setting in the repo: the 1-2-2 schedule ends on P1, so `not-last` hands P2 the
+opening phase-2 move and with it the game, at 12.8% P1.
+
+DEMO is the same board at S=2. Two clears are needed, so the reserve loop runs
+in every game (4.2 redeploys a game over 60 sampled), and P1 wins 40.4%
+(37.0-43.9, 768 games). Still P2-favoured for the same turn-order reason, and
+the demo should be run knowing that rather than on a different opening chosen
+to flatter it. SMALL is the cheap
 experiment preset: measured at 50.3% P1 (45.3-55.2, 384 games), 21.7 plies
 average, no draws, and the turn cap never binds - 0 of 1,536 teleport games
 reached it across four values of M (#17).
