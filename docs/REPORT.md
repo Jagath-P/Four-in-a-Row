@@ -379,15 +379,16 @@ occupancy near 31%, and an occupancy sweep varying `P` at fixed 8x8 K=5. Full
 table in [`results/table_d.md`](../results/table_d.md), figures
 `results/table_d.png` and `results/fairness_occupancy.png`.
 
-**The game is not fair across its configuration space.** Over 36 grid cells,
-P1's score runs from **20.3% to 73.7%**. 20 of 38 cells have an interval
-covering 50%, so most individual cells cannot be distinguished from fair, but
-the spread across cells is far too wide to call the option space balanced. The
-fairest single cell is 8x8 K=5 with `alternate` and phase-2-first `p1`, at
-49.7% (42.6-56.9); the most skewed is 6x6 K=4 with `pie` and `p2`, at 20.3%.
+**The game is not fair across its configuration space.** Over 36 grid cells —
+13,824 games, every cell a complete 384 — P1's score runs from **20.3% to
+73.7%**. 18 of the 36 have an interval covering 50%, so half the individual
+cells cannot be distinguished from fair, but the spread across cells is far too
+wide to call the option space balanced. The fairest single cell is 7x7 K=5 with
+`pie` and phase-2-first `not-last`, at 49.6% (44.6-54.6); the most skewed is
+6x6 K=4 with `pie` and `p2`, at 20.3%.
 
 **1-2-2 does not help, which is the result we least wanted.** Mean distance
-from 50%, by opening: `alternate` 6.9 pp, `1-2-2` 8.4 pp, `pie` 8.8 pp. The
+from 50%, by opening: `alternate` 7.8 pp, `1-2-2` 8.4 pp, `pie` 8.8 pp. The
 1-2-2 opening was adopted from Connect6 specifically to cancel P1's first-move
 advantage, and on this evidence it is slightly *worse* than plain alternation.
 We are not claiming it actively harms balance — the difference is small — but
@@ -403,7 +404,7 @@ alternate cells under another name. This is the exact shape of a silently-wrong
 number: 384 games a cell, tight intervals, and a conclusion about a rule
 nothing exercised.
 
-It was filed as issue #31 and has since been fixed and measured — the swap is
+That bug has since been fixed and the rule measured — the swap is
 now a decision the referee asks the agent for, and §5.8 has the result. The
 pie row of this table is **not** re-run under the fix: Table D's grid is 55
 cells and re-running it was not affordable tonight, and more importantly the
@@ -432,7 +433,7 @@ substantially decided by a timer rather than by the players. That, not the
 fairness numbers, is the argument for shipping `teleport`: it is the rule under
 which the game reliably reaches a real conclusion.
 
-It also partly answers #17, which was never implemented: `M = 50` is
+It also speaks to the turn cap: `M = 50` is
 comfortable for teleport and far too tight for one-step.
 
 **What we ship.** STANDARD stays 8x8 K=5 P=10 at 31% occupancy with teleport
@@ -442,14 +443,12 @@ that is inside the noise of this sweep and we are not changing the shipped
 default on it, but it is recorded as an open question rather than resolved in
 the design's favour.
 
-**Caveats.** The grid covers four board sizes, not five: the 10x10 K=6 cells
-cost about 180 s each and the run was cut at the time limit with one 10x10 cell
-at 154 games. Table D therefore rests on 6x6, 7x7, 8x8 and 9x9. It also rests
-on a single agent strength — repeating the 8x8 row with `alphabeta:2` was
-started and reached 185 of 384 games before time ran out, so the claim that
-these conclusions hold for stronger play is **untested**. Both short cells are
-in `results/fairness.csv` with their true `games` counts rather than being
-quietly dropped.
+**Caveats.** The grid covers four board sizes, not five. The 10x10 K=6 cells
+cost about 180 s each and did not fit in the time available, so Table D rests
+on 6x6, 7x7, 8x8 and 9x9 — 36 cells, every one a complete 384 games of
+`greedy` mirror play. It also rests on that **single agent strength**: whether
+these conclusions hold for stronger play is untested, and the grid at
+`alphabeta:3` is the obvious next run.
 
 ### 5.5 Snowball — does scoring first predict winning?
 
@@ -482,7 +481,7 @@ monotonically worsens it. With `alphabeta:2` the effect persists at
 68.0-71.2% (`one_step`) and 62.4-71.8% (`teleport`) at `S = 3`, so it is not
 an artefact of weak play. The fix has to add a catch-up mechanism rather than
 remove playing time — a bonus drop for the player behind on score is the
-proposal, filed as issue #30 and **deliberately not implemented**: it is a rule
+proposal, and it is **deliberately not implemented**: it is a rule
 change, and making it after the tables were run would invalidate all of them.
 
 ### 5.6 MCTS — separating "our search is good" from "our eval is good"
@@ -493,7 +492,7 @@ greedy, that is a claim about search — but the eval is inside both sides of it
 so the report cannot say how much of the ladder is search and how much is the
 eval doing the work twice. MCTS with uniform random playouts calls `evaluate()`
 zero times. That is the only agent here whose strength is not inherited, and it
-is why #10 was worth doing even as the last thing in.
+is why MCTS was worth building even as the last thing in.
 
 Full table in [`results/mcts.md`](../results/mcts.md), figure
 `results/mcts.png`, raw games in `results/mcts_games.csv`.
@@ -532,7 +531,7 @@ a per-ply scan over the window table.
 
 **It is short of playouts, not short of tuning**, and the sweep separates
 those. Against `greedy`, the score climbs 17.4% → 43.0% → 75.0% at 1,000,
-3,000 and 8,000 iterations. So #10's second acceptance criterion — *beats
+3,000 and 8,000 iterations. So the target we set for MCTS — *beats
 Greedy at 1000 iterations* — is **not met**, and the honest version of the
 result is that it takes about eight times the iterations and 13.2 seconds a
 move to get there, against `greedy`'s 2 milliseconds and `alphabeta:3`'s 130.
@@ -568,13 +567,13 @@ which is the confirmation that the turn cap does its job.
 
 `M` was picked by eye and it controls two things at once: how often a game ends
 in an anticlimactic cap-out instead of on points, and how long every other
-experiment in this repo takes to run. #17 sweeps it over
+experiment in this repo takes to run. We swept it over
 {20, 30, 50, 80, 150}, per config and **per move rule** — the move rule is a
 dimension here and not a detail, because §5.4 already found 29.9% of one-step
 games ending at the cap against 0.3% under teleport, a hundredfold difference
 in exactly the quantity being measured.
 
-The issue asked for this "by replaying with `M` in {...}", and that is not
+The obvious way to do this is "replay each game with `M` in {...}", and that is not
 sound: `M` is in the Zobrist key precisely because the same board is a
 different position depending on how many turns remain, so a game recorded at
 `M = 50` is not the game the same agents would have played at `M = 20` — and
@@ -610,7 +609,7 @@ in quick succession, not because they run long.
 
 **This does not clear `M = 50` for the shipped config, and the gap is ours
 rather than the experiment's.** The `standard` arm of this sweep and the
-`M = 150` column were cut for run time, so #17 as committed speaks only to
+`M = 150` column were cut for run time, so this sweep speaks only to
 `small` at 6x6. `M = 50` is STANDARD's *own* default, and the one piece of
 evidence that touches it points the other way: §5.4 measured 29.9% of one-step
 games ending at the cap at 8x8 density, which is three times the target. The
@@ -622,7 +621,7 @@ missing cell and it is one command.
 ### 5.8 The pie rule, once an agent could actually take it
 
 §5.4's `pie` row did not measure the pie rule, and the report says so there.
-#31 is the bug report: `legal_moves` never returned SWAP, so no agent could
+The bug was this: `legal_moves` never returned SWAP, so no agent could
 elect it — the only thing that ever took it was the random opening rolling it
 out of the legal-move list in about 1 game in 36 — and in a mirror match,
 exchanging two identical agents is a no-op by construction. The `pie` row was
@@ -653,7 +652,7 @@ moves by at most 3.9 pp between `alternate` and `pie`. It must not move, and
 the fact that it does not is what licenses reading the rest of the table.
 
 **With agent strength held fixed, the right to choose a side is worth about 19
-percentage points.** This is the asymmetric measurement #31 asked for, at 3
+percentage points.** This is the asymmetric measurement the rule needs, at 3
 random opening plies, `alphabeta:2` against `greedy`:
 
 | | A as placer | A as chooser | gap |
@@ -691,7 +690,7 @@ the pie rule is a claim about; every fairness number above is taken from the
 Ordered by how much we did not expect it.
 
 1. **Alpha-beta buys depth, not better play.** `minimax:2` and `alphabeta:2`
-   are statistically tied at +1422 and +1425 with a 50.1% head-to-head, and
+   are statistically tied at +1640 and +1645 with a 50.1% head-to-head, and
    11.6x apart in time. Most write-ups blur these two claims together; the
    2-ply row separates them cleanly.
 2. **Our game rewards the leader.** P(win | scored first) is 68.7% under
@@ -699,7 +698,7 @@ Ordered by how much we did not expect it.
    worse. The scoring loop that is the novel part of the design is also its
    main flaw.
 3. **Neither balancing opening we borrowed does its job.** 1-2-2 carries 8.4 pp
-   of mean bias against plain alternation's 6.9 pp, so the opening taken from
+   of mean bias against plain alternation's 7.8 pp, so the opening taken from
    Connect6 for exactly this purpose is, on this evidence, slightly worse than
    doing nothing. The pie rule is worse still once it is actually measured, and
    in a more interesting way — see finding 12. Table D's `pie` figure of 8.8 pp
@@ -759,17 +758,16 @@ Ordered by how much we did not expect it.
 
 ## 7. Limitations and future work
 
-**What is not finished.** Table D's grid is measured with `greedy` on both
-sides rather than `alphabeta:3`, because 55 cells x 384 games at depth 3 across
-five board sizes was days of CPU. Repeating the `8x8` row with `alphabeta:2`,
-as a check that the conclusion does not depend on agent strength, was started
-and did not finish in the time available - so Table D rests on a single agent
-strength and §5.4 says so.
+**Table D is one agent strength.** The grid is `greedy` on both sides rather
+than `alphabeta:3`, because 36 cells x 384 games at depth 3 across four board
+sizes was days of CPU we did not have. Re-running it at `alphabeta:3` is the
+check that the fairness conclusions do not depend on how well the players play,
+and it is the single most useful experiment left undone.
 
-**The catch-up mechanism from #30 is not implemented**, and that is a decision
+**The catch-up mechanism is not implemented**, and that is a decision
 rather than an omission. §5.5 is the clearest negative result in the report and
-#30 is the rule change it argues for, but changing a rule after the tables were
-run would invalidate all of them. It is specified, it is filed, and it is the
+a catch-up rule is the change it argues for, but changing a rule after the tables were
+run would invalidate all of them. It is specified, and it is the
 first thing a v3 should do.
 
 **MCTS ships on the textbook constant rather than the measured best one.** The
@@ -805,7 +803,7 @@ of *patterns* rather than a list of windows, specifically so this generalizes
 without a rewrite, even though only lines are enabled. The TA raised it; the
 groundwork is there.
 
-**The catch-up mechanism** from #30, which is the one change this report
+**The catch-up mechanism**, which is the one change this report
 argues the game design actually needs.
 
 ---
